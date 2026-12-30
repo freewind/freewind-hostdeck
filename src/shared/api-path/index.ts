@@ -580,6 +580,17 @@ export const ApiPath = {
   napcatGroupMemberBan: `${API_BASE}/napcat/groups/:groupId/members/:userId/ban`,
   napcatGroupMemberAdmin: `${API_BASE}/napcat/groups/:groupId/members/:userId/admin`,
   napcatGroupMemberKick: `${API_BASE}/napcat/groups/:groupId/members/:userId/kick`,
+  /** 纯官方 Linux QQ 容器（零注入，无机器人）：容器生命周期、Xtigervnc noVNC、截图/OCR、剪贴板粘贴与 AI 候选。 */
+  linuxQqInstances: `${API_BASE}/linux-qq/instances`,
+  linuxQqAction: `${API_BASE}/linux-qq/instances/:name/action`,
+  linuxQqMeta: `${API_BASE}/linux-qq/instances/:name/meta`,
+  linuxQqLogs: `${API_BASE}/linux-qq/instances/:name/logs`,
+  linuxQqScreen: `${API_BASE}/linux-qq/instances/:name/screen`,
+  linuxQqOcr: `${API_BASE}/linux-qq/instances/:name/ocr`,
+  linuxQqClipboard: `${API_BASE}/linux-qq/instances/:name/clipboard`,
+  linuxQqInput: `${API_BASE}/linux-qq/instances/:name/input`,
+  linuxQqAiSuggest: `${API_BASE}/linux-qq/instances/:name/ai-suggest`,
+  linuxQqVncWs: `${API_BASE}/linux-qq/instances/:name/vnc-ws`,
   /** 手机 QQ（ADB + 无障碍 UI + hostdeck-agent 剪贴板）：最近会话、群列表、消息、发送/引用/@、实时画面。 */
   androidQqStatus: `${API_BASE}/android-qq/status`,
   androidQqChats: `${API_BASE}/android-qq/chats`,

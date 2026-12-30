@@ -99,6 +99,11 @@ import { registerHostProxyEndpoint } from "./hosts/proxy"
 import { getHostStore, type HostStore } from "./hosts/store"
 import { createIosApp, registerIosFileTransferEndpoints } from "./ios/handlers"
 import { getIosStore, type IosStore } from "./ios/store"
+import {
+  createLinuxQqApp,
+  registerLinuxQqScreenEndpoint,
+} from "./linux-qq/handlers"
+import type { LinuxQqStore } from "./linux-qq/store"
 import { createLogduckApp } from "./logduck/handlers"
 import { createMcpBridgeApp } from "./mcp-bridge/handlers"
 import {
@@ -246,6 +251,8 @@ export const createApp = (injected?: {
   modem?: ModemStore
   /** 仅测试使用：替换 NapCat 配置存储。 */
   napcat?: NapcatStore
+  /** 仅测试使用：替换纯官方 Linux QQ 元数据存储。 */
+  linuxQq?: LinuxQqStore
   /** 仅测试使用：替换 AI 角色定义存储。 */
   aiPersonas?: AiPersonaStore
   /** 仅测试使用：替换 URL 捕获服务。 */
@@ -346,6 +353,7 @@ export const createApp = (injected?: {
     createMediaExportApp(mediaExportService),
     createChatExportApp(chatExportQqService),
     createNapcatApp(injected?.napcat),
+    createLinuxQqApp(injected?.linuxQq),
     createAndroidQqApp(),
     createOcrApp(),
     createNotificationsApp(),
@@ -371,6 +379,7 @@ export const createApp = (injected?: {
 
   // 传输例外端点（SSE、流式上传/下载、YAML、图标）
   registerAndroidQqScreenEndpoint(apiApp)
+  registerLinuxQqScreenEndpoint(apiApp)
   registerIosFileTransferEndpoints(apiApp, iosStore)
   registerSelfDeployEndpoints(apiApp)
   registerFlClashRuleSetYamlEndpoint(apiApp)
@@ -470,6 +479,7 @@ export type ServerDomainApps = {
   mediaExport: ReturnType<typeof createMediaExportApp>
   chatExport: ReturnType<typeof createChatExportApp>
   napcat: ReturnType<typeof createNapcatApp>
+  linuxQq: ReturnType<typeof createLinuxQqApp>
   androidQq: ReturnType<typeof createAndroidQqApp>
   ocr: ReturnType<typeof createOcrApp>
   notifications: ReturnType<typeof createNotificationsApp>

@@ -33,6 +33,7 @@ import { hardwareRoutes } from "./routes/hardware"
 import { healthRoutes } from "./routes/health"
 import { hostsRoutes } from "./routes/hosts"
 import { iosRoutes } from "./routes/ios"
+import { linuxQqRoutes } from "./routes/linux-qq"
 import { logduckRoutes } from "./routes/logduck"
 import { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import { mcpServersRoutes } from "./routes/mcp-servers"
@@ -78,6 +79,7 @@ export const openApiRoutes = {
   ...downloadsRoutes,
   ...androidRoutes,
   ...androidQqRoutes,
+  ...linuxQqRoutes,
   ...iosRoutes,
   ...trafficRoutes,
   ...dashboardRoutes,

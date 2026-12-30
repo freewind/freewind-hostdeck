@@ -35,6 +35,7 @@ import type { hardwareRoutes } from "./routes/hardware"
 import type { healthRoutes } from "./routes/health"
 import type { hostsRoutes } from "./routes/hosts"
 import type { iosRoutes } from "./routes/ios"
+import type { linuxQqRoutes } from "./routes/linux-qq"
 import type { logduckRoutes } from "./routes/logduck"
 import type { mcpBridgeRoutes } from "./routes/mcp-bridge"
 import type { mcpServersRoutes } from "./routes/mcp-servers"
@@ -142,6 +143,7 @@ export type ContractDomainApps = {
   mediaExport: ContractApp<typeof mediaExportRoutes>
   chatExport: ContractApp<typeof chatExportRoutes>
   androidQq: ContractApp<typeof androidQqRoutes>
+  linuxQq: ContractApp<typeof linuxQqRoutes>
   napcat: ContractApp<typeof napcatRoutes>
   mihomoTraffic: ContractApp<typeof mihomoTrafficRoutes>
   urlcap: ContractApp<typeof urlcapRoutes>

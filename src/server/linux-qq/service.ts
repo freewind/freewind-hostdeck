@@ -1,0 +1,943 @@
+import { execFile, spawn } from "node:child_process"
+import { randomBytes } from "node:crypto"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import net from "node:net"
+import os from "node:os"
+import path from "node:path"
+import { promisify } from "node:util"
+import { createAssistantModelRuntime } from "@server/ai-assistant/model-runtime"
+import { buildPersonaSystemPrompt } from "@server/ai-personas/prompt"
+import { getAiPersona } from "@server/ai-personas/store"
+import { PublicOperationError } from "@server/common/public-error"
+import { recognizeImageBuffer } from "@server/ocr/service"
+import type {
+  ActionResponse,
+  LinuxQqActionBody,
+  LinuxQqAiSuggestBody,
+  LinuxQqAiSuggestResponse,
+  LinuxQqClipboardBody,
+  LinuxQqCreateBody,
+  LinuxQqInputBody,
+  LinuxQqInstance,
+  LinuxQqInstancesResponse,
+  LinuxQqLogsResponse,
+  LinuxQqMetaUpdateBody,
+  LinuxQqOcrResponse,
+  LinuxQqShortcutKey,
+  LinuxQqStage,
+} from "@shared/api-contract"
+import { LINUX_QQ_DEFAULT_IMAGE } from "@shared/api-contract"
+import {
+  getLinuxQqStore,
+  type LinuxQqMetaRecord,
+  type LinuxQqStore,
+} from "./store"
+
+const execFileAsync = promisify(execFile)
+
+const LABEL_FILTER = "hostdeck.kind=linux-qq"
+const BASE_VNC_PORT = 5911
+const COMMAND_TIMEOUT_MS = 20_000
+const SCREEN_TIMEOUT_MS = 15_000
+const AI_TIMEOUT_MS = 60_000
+
+const DOCKER_BIN_CANDIDATES = [
+  "docker",
+  "/usr/bin/docker",
+  "/usr/local/bin/docker",
+  "/opt/homebrew/bin/docker",
+  path.join(os.homedir(), ".docker", "bin", "docker"),
+]
+
+const resolveDockerBin = (): string => {
+  for (const candidate of DOCKER_BIN_CANDIDATES) {
+    if (candidate === "docker") return candidate
+    if (existsSync(candidate)) return candidate
+  }
+  return "docker"
+}
+
+const dockerExec = async (
+  args: string[],
+  timeout = COMMAND_TIMEOUT_MS
+): Promise<{ stdout: string; stderr: string }> => {
+  const bin = resolveDockerBin()
+  try {
+    return await execFileAsync(bin, args, {
+      timeout,
+      maxBuffer: 4 * 1024 * 1024,
+      encoding: "utf8",
+    })
+  } catch (error) {
+    const err = error as NodeJS.ErrnoException & {
+      stdout?: string
+      stderr?: string
+    }
+    if (err.code === "ENOENT") {
+      throw new PublicOperationError(409, "未找到 docker 命令，请先安装 Docker")
+    }
+    const detail = (err.stderr || err.stdout || err.message || "").trim()
+    throw new PublicOperationError(409, detail || "Docker 命令执行失败")
+  }
+}
+
+const dockerExecBuffer = async (
+  args: string[],
+  timeout = SCREEN_TIMEOUT_MS
+): Promise<Buffer> => {
+  const bin = resolveDockerBin()
+  try {
+    const { stdout } = await execFileAsync(bin, args, {
+      timeout,
+      maxBuffer: 16 * 1024 * 1024,
+      encoding: "buffer",
+    })
+    return Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout)
+  } catch (error) {
+    const err = error as NodeJS.ErrnoException & { stderr?: Buffer | string }
+    const stderrText = Buffer.isBuffer(err.stderr)
+      ? err.stderr.toString("utf8")
+      : err.stderr || ""
+    const detail = (stderrText || err.message || "").trim()
+    throw new PublicOperationError(500, detail || "读取容器截图失败")
+  }
+}
+
+const dockerExecWithStdin = (
+  args: string[],
+  input: Buffer,
+  timeout = COMMAND_TIMEOUT_MS
+): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const bin = resolveDockerBin()
+    const child = spawn(bin, args, { stdio: ["pipe", "ignore", "pipe"] })
+    const stderrChunks: Buffer[] = []
+    let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      child.kill("SIGKILL")
+      reject(new PublicOperationError(409, "写入容器剪贴板超时"))
+    }, timeout)
+    child.stderr.on("data", (chunk: Buffer) => stderrChunks.push(chunk))
+    child.on("error", (err) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      reject(new PublicOperationError(409, `剪贴板操作失败：${err.message}`))
+    })
+    child.on("close", (code) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (code === 0) {
+        resolve()
+        return
+      }
+      const detail = Buffer.concat(stderrChunks).toString("utf8").trim()
+      reject(new PublicOperationError(409, detail || `xclip 退出码 ${code}`))
+    })
+    child.stdin.on("error", () => {
+      // 子进程提前退出时忽略 EPIPE，交由 close 回调统一报错
+    })
+    child.stdin.end(input)
+  })
+
+const parseJsonLines = <T>(raw: string): T[] => {
+  const result: T[] = []
+  for (const line of raw.split("\n")) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    try {
+      result.push(JSON.parse(trimmed) as T)
+    } catch {
+      // 忽略异常输出行
+    }
+  }
+  return result
+}
+
+type RawInspect = {
+  Name?: string
+  State?: { Status?: string; Running?: boolean }
+  Config?: {
+    Image?: string
+    Hostname?: string
+    Env?: string[]
+    Labels?: Record<string, string>
+  }
+  HostConfig?: {
+    Memory?: number
+    RestartPolicy?: { Name?: string }
+    PortBindings?: Record<
+      string,
+      Array<{ HostIp?: string; HostPort?: string }> | null
+    >
+  }
+  NetworkSettings?: {
+    Ports?: Record<string, Array<{ HostIp?: string; HostPort?: string }> | null>
+  }
+  Mounts?: Array<{ Source?: string; Destination?: string }>
+}
+
+type RawStats = {
+  Name?: string
+  CPUPerc?: string
+  MemUsage?: string
+}
+
+const formatMemoryBytes = (bytes: number | undefined): string | null => {
+  if (!bytes || bytes <= 0) return null
+  const mb = Math.round(bytes / (1024 * 1024))
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GiB` : `${mb} MiB`
+}
+
+const envValueOf = (
+  envList: string[] | undefined,
+  key: string
+): string | null => {
+  if (!envList) return null
+  const prefix = `${key}=`
+  for (const entry of envList) {
+    if (entry.startsWith(prefix)) {
+      const value = entry.slice(prefix.length).trim()
+      return value || null
+    }
+  }
+  return null
+}
+
+const extractVncPort = (item: RawInspect): number | null => {
+  const active = item.NetworkSettings?.Ports?.["5900/tcp"]
+  const bound = item.HostConfig?.PortBindings?.["5900/tcp"]
+  const entry = active?.[0] ?? bound?.[0]
+  if (!entry?.HostPort) return null
+  const hostIp = (entry.HostIp ?? "").trim()
+  if (hostIp && hostIp !== "127.0.0.1" && hostIp !== "::1") return null
+  const port = Number.parseInt(entry.HostPort, 10)
+  return Number.isInteger(port) && port > 0 ? port : null
+}
+
+const readMachineIdFromMounts = (
+  mounts: RawInspect["Mounts"]
+): string | null => {
+  const mount = mounts?.find((m) => m.Destination === "/etc/machine-id")
+  if (!mount?.Source || !existsSync(mount.Source)) return null
+  try {
+    return readFileSync(mount.Source, "utf8").trim() || null
+  } catch {
+    return null
+  }
+}
+
+const buildInstance = (
+  inspect: RawInspect,
+  stats: RawStats | undefined,
+  meta: LinuxQqMetaRecord
+): LinuxQqInstance => {
+  const name = (inspect.Name ?? "").replace(/^\//, "")
+  const qqMount = inspect.Mounts?.find(
+    (m) => m.Destination === "/home/qq/.config/QQ"
+  )
+  const instanceDir = qqMount?.Source ? path.dirname(qqMount.Source) : null
+  const state = inspect.State?.Status ?? "unknown"
+  const proxyUrl =
+    envValueOf(inspect.Config?.Env, "ALL_PROXY") ??
+    envValueOf(inspect.Config?.Env, "HTTPS_PROXY") ??
+    envValueOf(inspect.Config?.Env, "HTTP_PROXY")
+  return {
+    name,
+    displayName: meta.displayName || null,
+    image: inspect.Config?.Image ?? LINUX_QQ_DEFAULT_IMAGE,
+    state,
+    statusText: inspect.State?.Running ? "运行中" : state,
+    cpuPercent: stats?.CPUPerc?.trim() || null,
+    memoryUsage: stats?.MemUsage?.trim() || null,
+    vncPort: extractVncPort(inspect),
+    hostname: inspect.Config?.Hostname ?? null,
+    restartPolicy: inspect.HostConfig?.RestartPolicy?.Name ?? "no",
+    geometry: envValueOf(inspect.Config?.Env, "VNC_GEOMETRY") ?? "1024x768",
+    memoryLimit: formatMemoryBytes(inspect.HostConfig?.Memory),
+    proxyUrl,
+    instanceDir,
+    machineId: readMachineIdFromMounts(inspect.Mounts),
+    aiPersonaId: meta.aiPersonaId,
+    aiProviderId: meta.aiProviderId,
+    aiModelId: meta.aiModelId,
+    aiThinkingLevel: meta.aiThinkingLevel,
+    notes: meta.notes,
+  }
+}
+
+const checkImageReady = async (): Promise<boolean> => {
+  try {
+    await dockerExec(
+      ["image", "inspect", "--format", "{{.Id}}", LINUX_QQ_DEFAULT_IMAGE],
+      5_000
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
+const inspectManagedContainer = async (name: string): Promise<RawInspect> => {
+  let stdout = ""
+  try {
+    const res = await dockerExec(["inspect", name], 8_000)
+    stdout = res.stdout
+  } catch {
+    throw new PublicOperationError(404, `未找到 Linux QQ 容器：${name}`)
+  }
+  const parsed = JSON.parse(stdout) as RawInspect[]
+  const item = parsed[0]
+  if (!item) {
+    throw new PublicOperationError(404, `未找到 Linux QQ 容器：${name}`)
+  }
+  if (item.Config?.Labels?.["hostdeck.kind"] !== "linux-qq") {
+    throw new PublicOperationError(
+      403,
+      `容器 ${name} 不是由 HostDeck 管理的纯官方 Linux QQ 容器，已拒绝操作`
+    )
+  }
+  return item
+}
+
+const ensureRunning = async (name: string): Promise<RawInspect> => {
+  const inspect = await inspectManagedContainer(name)
+  if (!inspect.State?.Running) {
+    throw new PublicOperationError(409, `容器 ${name} 当前未运行，请先启动`)
+  }
+  return inspect
+}
+
+export const resolveLinuxQqVncPort = async (
+  name: string
+): Promise<number | null> => {
+  try {
+    const inspect = await inspectManagedContainer(name)
+    if (!inspect.State?.Running) return null
+    return extractVncPort(inspect)
+  } catch {
+    return null
+  }
+}
+
+export const listLinuxQqInstances = async (
+  store: LinuxQqStore = getLinuxQqStore()
+): Promise<LinuxQqInstancesResponse> => {
+  const imageReady = await checkImageReady()
+  let ids: string[] = []
+  try {
+    const res = await dockerExec(
+      ["ps", "-a", "--filter", `label=${LABEL_FILTER}`, "--format", "{{.ID}}"],
+      8_000
+    )
+    ids = res.stdout
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+  } catch {
+    return {
+      sampledAt: Date.now(),
+      imageName: LINUX_QQ_DEFAULT_IMAGE,
+      imageReady,
+      instances: [],
+    }
+  }
+  if (ids.length === 0) {
+    return {
+      sampledAt: Date.now(),
+      imageName: LINUX_QQ_DEFAULT_IMAGE,
+      imageReady,
+      instances: [],
+    }
+  }
+
+  const [inspectRes, statsRes] = await Promise.all([
+    dockerExec(["inspect", ...ids], 10_000),
+    dockerExec(
+      ["stats", "--no-stream", "--format", "{{json .}}", ...ids],
+      10_000
+    ).catch(() => ({ stdout: "", stderr: "" })),
+  ])
+
+  const inspected = JSON.parse(inspectRes.stdout) as RawInspect[]
+  const statsList = parseJsonLines<RawStats>(statsRes.stdout)
+  const statsByName = new Map<string, RawStats>()
+  for (const s of statsList) {
+    if (s.Name) statsByName.set(s.Name.replace(/^\//, ""), s)
+  }
+  const metaMap = store.getAllMeta()
+
+  const instances = inspected
+    .filter((item) => item.Config?.Labels?.["hostdeck.kind"] === "linux-qq")
+    .map((item) => {
+      const name = (item.Name ?? "").replace(/^\//, "")
+      return buildInstance(
+        item,
+        statsByName.get(name),
+        metaMap.get(name) ?? store.getMeta(name)
+      )
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+
+  return {
+    sampledAt: Date.now(),
+    imageName: LINUX_QQ_DEFAULT_IMAGE,
+    imageReady,
+    instances,
+  }
+}
+
+const isPortFree = (port: number): Promise<boolean> =>
+  new Promise((resolve) => {
+    const server = net.createServer()
+    server.once("error", () => resolve(false))
+    server.once("listening", () => {
+      server.close(() => resolve(true))
+    })
+    server.listen(port, "127.0.0.1")
+  })
+
+const collectUsedDockerPorts = async (): Promise<Set<number>> => {
+  const used = new Set<number>()
+  try {
+    const res = await dockerExec(["ps", "-a", "--format", "{{.Ports}}"], 8_000)
+    const matches = res.stdout.matchAll(/:(\d+)->/g)
+    for (const m of matches) {
+      if (m[1]) used.add(Number.parseInt(m[1], 10))
+    }
+  } catch {
+    // 忽略读取失败，下面仍会用 loopback bind 检测空闲端口
+  }
+  return used
+}
+
+const pickFreeVncPort = async (): Promise<number> => {
+  const used = await collectUsedDockerPorts()
+  for (let port = BASE_VNC_PORT; port < BASE_VNC_PORT + 200; port += 1) {
+    if (used.has(port)) continue
+    if (await isPortFree(port)) return port
+  }
+  throw new PublicOperationError(409, "未找到可用的本机 VNC 端口（5911-6110）")
+}
+
+const pickNextInstanceName = async (): Promise<string> => {
+  const res = await dockerExec(["ps", "-a", "--format", "{{.Names}}"], 8_000)
+  const existing = new Set(
+    res.stdout
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean)
+  )
+  for (let i = 1; i <= 999; i += 1) {
+    const candidate = `linux-qq-${i}`
+    if (!existing.has(candidate)) return candidate
+  }
+  throw new PublicOperationError(409, "无法自动分配 Linux QQ 实例名")
+}
+
+export const createLinuxQqInstance = async (
+  body: LinuxQqCreateBody,
+  store: LinuxQqStore = getLinuxQqStore()
+): Promise<LinuxQqInstance> => {
+  if (!(await checkImageReady())) {
+    throw new PublicOperationError(
+      409,
+      `未找到镜像 ${LINUX_QQ_DEFAULT_IMAGE}，请先在目标主机构建纯官方 Linux QQ 镜像`
+    )
+  }
+
+  const name = body.name?.trim() || (await pickNextInstanceName())
+  const existsRes = await dockerExec(
+    ["ps", "-a", "--filter", `name=^/${name}$`, "--format", "{{.Names}}"],
+    8_000
+  )
+  if (existsRes.stdout.trim() === name) {
+    throw new PublicOperationError(409, `容器 ${name} 已存在，请更换名称`)
+  }
+
+  const vncPort = await pickFreeVncPort()
+  const instanceDir = path.join(os.homedir(), "linux-qq", "instances", name)
+  const qqDir = path.join(instanceDir, "qq")
+  const cacheDir = path.join(instanceDir, "cache")
+  const machineIdFile = path.join(instanceDir, "machine-id")
+  mkdirSync(qqDir, { recursive: true })
+  mkdirSync(cacheDir, { recursive: true })
+  if (!existsSync(machineIdFile)) {
+    writeFileSync(machineIdFile, `${randomBytes(16).toString("hex")}\n`, {
+      encoding: "utf8",
+      mode: 0o644,
+    })
+  }
+
+  const args = [
+    body.autoStart ? "run" : "create",
+    ...(body.autoStart ? ["--detach"] : []),
+    "--name",
+    name,
+    "--hostname",
+    name,
+    "--label",
+    LABEL_FILTER,
+    "--shm-size",
+    `${body.shmSizeMb}m`,
+    "--memory",
+    `${body.memoryLimitMb}m`,
+    "--cpus",
+    String(body.cpus),
+    "--restart",
+    body.restartPolicy,
+    "--publish",
+    `127.0.0.1:${vncPort}:5900`,
+    "--env",
+    `VNC_GEOMETRY=${body.geometry}`,
+    "--env",
+    `VNC_DEPTH=${body.depth}`,
+    "--env",
+    `QQ_MAX_OLD_SPACE_MB=${body.maxOldSpaceMb}`,
+    "--volume",
+    `${qqDir}:/home/qq/.config/QQ`,
+    "--volume",
+    `${cacheDir}:/home/qq/.cache`,
+    "--volume",
+    `${machineIdFile}:/etc/machine-id:ro`,
+  ]
+
+  const proxy = body.proxyUrl.trim()
+  if (proxy) {
+    args.push(
+      "--env",
+      `HTTP_PROXY=${proxy}`,
+      "--env",
+      `HTTPS_PROXY=${proxy}`,
+      "--env",
+      `ALL_PROXY=${proxy}`,
+      "--env",
+      `http_proxy=${proxy}`,
+      "--env",
+      `https_proxy=${proxy}`,
+      "--env",
+      `all_proxy=${proxy}`
+    )
+  }
+
+  args.push(LINUX_QQ_DEFAULT_IMAGE)
+  await dockerExec(args, 30_000)
+
+  if (body.displayName.trim()) {
+    store.upsertMeta(name, {
+      displayName: body.displayName.trim(),
+      aiPersonaId: "",
+      aiProviderId: "",
+      aiModelId: "",
+      aiThinkingLevel: "",
+      notes: "",
+    })
+  }
+
+  const inspect = await inspectManagedContainer(name)
+  return buildInstance(inspect, undefined, store.getMeta(name))
+}
+
+export const runLinuxQqAction = async (
+  name: string,
+  body: LinuxQqActionBody,
+  store: LinuxQqStore = getLinuxQqStore()
+): Promise<ActionResponse> => {
+  await inspectManagedContainer(name)
+  switch (body.action) {
+    case "start":
+      await dockerExec(["start", name], 20_000)
+      return { message: `已启动 ${name}` }
+    case "stop":
+      await dockerExec(["stop", name], 20_000)
+      return { message: `已停止 ${name}` }
+    case "restart":
+      await dockerExec(["restart", name], 25_000)
+      return { message: `已重启 ${name}` }
+    case "remove":
+      await dockerExec(["rm", "-f", name], 20_000)
+      store.deleteMeta(name)
+      return { message: `已删除容器 ${name}（账号数据目录已保留）` }
+  }
+}
+
+export const updateLinuxQqMeta = async (
+  name: string,
+  body: LinuxQqMetaUpdateBody,
+  store: LinuxQqStore = getLinuxQqStore()
+): Promise<LinuxQqInstance> => {
+  const inspect = await inspectManagedContainer(name)
+  const meta = store.upsertMeta(name, body)
+  return buildInstance(inspect, undefined, meta)
+}
+
+export const readLinuxQqLogs = async (
+  name: string,
+  tail: number
+): Promise<LinuxQqLogsResponse> => {
+  await inspectManagedContainer(name)
+  const { stdout, stderr } = await dockerExec(
+    ["logs", "--tail", String(tail), name],
+    10_000
+  )
+  return {
+    name,
+    sampledAt: Date.now(),
+    logs: [stdout, stderr].filter(Boolean).join("\n").trim(),
+  }
+}
+
+export const captureLinuxQqScreenPng = async (
+  name: string
+): Promise<Buffer> => {
+  await ensureRunning(name)
+  const png = await dockerExecBuffer([
+    "exec",
+    name,
+    "env",
+    "DISPLAY=:1",
+    "sh",
+    "-c",
+    "scrot -z -q 80 -o /tmp/hd-screen.png && cat /tmp/hd-screen.png; rm -f /tmp/hd-screen.png",
+  ])
+  if (png.length < 32) {
+    throw new PublicOperationError(500, "容器截屏为空，请确认 Xtigervnc 已启动")
+  }
+  return png
+}
+
+const classifyStage = (
+  texts: string[]
+): { stage: LinuxQqStage; stageLabel: string } => {
+  const joined = texts.join(" ")
+  if (
+    /扫码登录|手机\s*QQ|快捷登录|密码登录|注册账号|使用其他账号|二维码已失效|二维码/.test(
+      joined
+    )
+  ) {
+    return { stage: "login", stageLabel: "登录页（未登录）" }
+  }
+  if (/搜索|消息|联系人|文件传输助手|群聊|频道/.test(joined)) {
+    return { stage: "main", stageLabel: "主界面（已登录）" }
+  }
+  return { stage: "unknown", stageLabel: "未识别界面" }
+}
+
+export const inspectLinuxQqOcr = async (
+  name: string
+): Promise<LinuxQqOcrResponse> => {
+  const png = await captureLinuxQqScreenPng(name)
+  const result = await recognizeImageBuffer(png)
+  const { stage, stageLabel } = classifyStage(
+    result.items.map((item) => item.text)
+  )
+  return {
+    sampledAt: Date.now(),
+    width: result.width,
+    height: result.height,
+    engine: result.engine,
+    durationMs: result.durationMs,
+    stage,
+    stageLabel,
+    items: result.items,
+  }
+}
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms))
+
+const decodeBase64Image = (raw: string): Buffer => {
+  const commaIndex = raw.indexOf(",")
+  const stripped =
+    raw.startsWith("data:") && commaIndex !== -1
+      ? raw.slice(commaIndex + 1)
+      : raw
+  const buf = Buffer.from(stripped, "base64")
+  if (buf.length === 0) {
+    throw new PublicOperationError(400, "图片 base64 数据无效")
+  }
+  return buf
+}
+
+export const sendLinuxQqClipboard = async (
+  name: string,
+  body: LinuxQqClipboardBody
+): Promise<ActionResponse> => {
+  await ensureRunning(name)
+  if (body.kind === "text") {
+    await dockerExecWithStdin(
+      [
+        "exec",
+        "-i",
+        name,
+        "env",
+        "DISPLAY=:1",
+        "xclip",
+        "-selection",
+        "clipboard",
+      ],
+      Buffer.from(body.text, "utf8")
+    )
+  } else {
+    const imgBuf = decodeBase64Image(body.imageBase64)
+    await dockerExecWithStdin(
+      [
+        "exec",
+        "-i",
+        name,
+        "env",
+        "DISPLAY=:1",
+        "xclip",
+        "-selection",
+        "clipboard",
+        "-t",
+        "image/png",
+      ],
+      imgBuf
+    )
+  }
+
+  if (body.mode === "copy") {
+    return {
+      message:
+        body.kind === "text" ? "已复制到容器剪贴板" : "已复制图片到容器剪贴板",
+    }
+  }
+
+  await sleep(80)
+  await dockerExec(
+    [
+      "exec",
+      name,
+      "env",
+      "DISPLAY=:1",
+      "xdotool",
+      "key",
+      "--clearmodifiers",
+      "ctrl+v",
+    ],
+    8_000
+  )
+
+  if (body.mode === "send") {
+    await sleep(120)
+    await dockerExec(
+      ["exec", name, "env", "DISPLAY=:1", "xdotool", "key", "Return"],
+      8_000
+    )
+    return {
+      message: body.kind === "text" ? "已粘贴并发送文本" : "已粘贴并发送图片",
+    }
+  }
+  return {
+    message:
+      body.kind === "text" ? "已粘贴到当前输入框" : "已粘贴图片到当前输入框",
+  }
+}
+
+const KEY_MAP: Record<LinuxQqShortcutKey, string> = {
+  search: "ctrl+f",
+  paste: "ctrl+v",
+  copy: "ctrl+c",
+  select_all: "ctrl+a",
+  enter: "Return",
+  escape: "Escape",
+  backspace: "BackSpace",
+  tab: "Tab",
+  up: "Up",
+  down: "Down",
+}
+
+export const runLinuxQqInput = async (
+  name: string,
+  body: LinuxQqInputBody
+): Promise<ActionResponse> => {
+  await ensureRunning(name)
+  if (body.action === "click") {
+    const args = [
+      "exec",
+      name,
+      "env",
+      "DISPLAY=:1",
+      "xdotool",
+      "mousemove",
+      "--sync",
+      String(body.x),
+      String(body.y),
+      "click",
+      ...(body.double ? ["--repeat", "2"] : []),
+      String(body.button),
+    ]
+    await dockerExec(args, 8_000)
+    return { message: `已点击 (${body.x}, ${body.y})` }
+  }
+  if (body.action === "scroll") {
+    const button = body.direction === "up" ? "4" : "5"
+    const args = ["exec", name, "env", "DISPLAY=:1", "xdotool"]
+    if (body.x !== undefined && body.y !== undefined) {
+      args.push("mousemove", "--sync", String(body.x), String(body.y))
+    }
+    args.push("click", "--repeat", String(body.steps), button)
+    await dockerExec(args, 8_000)
+    return {
+      message: body.direction === "up" ? "已向上滚动" : "已向下滚动",
+    }
+  }
+  const key = KEY_MAP[body.key]
+  await dockerExec(
+    [
+      "exec",
+      name,
+      "env",
+      "DISPLAY=:1",
+      "xdotool",
+      "key",
+      "--clearmodifiers",
+      key,
+    ],
+    8_000
+  )
+  return { message: `已发送按键 ${key}` }
+}
+
+const parseCandidates = (raw: string): string[] => {
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/```\s*$/, "")
+    .trim()
+  try {
+    const parsed = JSON.parse(cleaned) as { candidates?: unknown }
+    if (Array.isArray(parsed.candidates)) {
+      return parsed.candidates
+        .map((item) => (typeof item === "string" ? item.trim() : ""))
+        .filter(Boolean)
+        .slice(0, 3)
+    }
+  } catch {
+    // 兜底按非空行切分
+  }
+  return cleaned
+    .split("\n")
+    .map((line) => line.replace(/^[-*\d.、\s]+/, "").trim())
+    .filter(Boolean)
+    .slice(0, 3)
+}
+
+export const suggestLinuxQqAiReply = async (
+  name: string,
+  body: LinuxQqAiSuggestBody,
+  store: LinuxQqStore = getLinuxQqStore()
+): Promise<LinuxQqAiSuggestResponse> => {
+  await inspectManagedContainer(name)
+  const meta = store.getMeta(name)
+  const providerId = meta.aiProviderId.trim()
+  const modelId = meta.aiModelId.trim()
+  if (!providerId || !modelId) {
+    throw new PublicOperationError(
+      409,
+      "尚未配置 AI 模型，请先点击「设置」选择供应商与模型"
+    )
+  }
+
+  const persona = meta.aiPersonaId.trim()
+    ? getAiPersona(meta.aiPersonaId.trim())
+    : null
+  const basePrompt = persona
+    ? buildPersonaSystemPrompt(persona, {
+        sceneHeader: "你正在协助用户在官方 Linux QQ 客户端草拟人工发送的回复。",
+        supplementPrompt: meta.notes,
+      })
+    : meta.notes.trim() || "你正在协助用户回复 QQ 消息，语气自然、简洁、真诚。"
+  const systemPrompt = `${basePrompt}\n\n请一次给出 3 个不同表达角度、可直接复制发送的候选回复。严格只输出 JSON：{"candidates":["回复1","回复2","回复3"]}，不要输出 Markdown 代码块或多余解释。`
+
+  const userParts: string[] = []
+  if (body.ocrContext.trim()) {
+    userParts.push(`当前 QQ 屏幕识别文字：\n${body.ocrContext.trim()}`)
+  }
+  if (body.prompt.trim()) {
+    userParts.push(`用户补充要求：\n${body.prompt.trim()}`)
+  }
+  if (userParts.length === 0) {
+    throw new PublicOperationError(
+      400,
+      "请先执行一次「OCR 识图」或填写回复要求"
+    )
+  }
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS)
+  let replyText = ""
+  try {
+    const runtime = await createAssistantModelRuntime(controller.signal)
+    const model = runtime.getModel(providerId, modelId)
+    if (!model) {
+      throw new PublicOperationError(
+        404,
+        `Pi 模型配置中未找到 ${providerId} / ${modelId}`
+      )
+    }
+    const rawThinking = meta.aiThinkingLevel.trim()
+    const selected =
+      rawThinking === "off" ? { ...model, reasoning: false } : model
+    const maxTokens = Math.min(1024, model.maxTokens || 1024)
+    const reasoningLevel =
+      rawThinking &&
+      rawThinking !== "off" &&
+      rawThinking !== "__default__" &&
+      ["minimal", "low", "medium", "high", "xhigh"].includes(rawThinking)
+        ? (rawThinking as "minimal" | "low" | "medium" | "high" | "xhigh")
+        : undefined
+    const stream = runtime.streamSimple(
+      selected,
+      {
+        systemPrompt,
+        messages: [
+          {
+            role: "user",
+            content: userParts.join("\n\n"),
+            timestamp: Date.now(),
+          },
+        ],
+      },
+      {
+        maxTokens,
+        ...(reasoningLevel ? { reasoning: reasoningLevel } : {}),
+        signal: controller.signal,
+      }
+    )
+    for await (const event of stream) {
+      if (event && typeof event === "object") {
+        const item = event as {
+          type?: string
+          delta?: string
+          error?: { errorMessage?: string }
+        }
+        if (item.type === "error") {
+          throw new PublicOperationError(
+            500,
+            `AI 生成失败：${item.error?.errorMessage || "未知错误"}`
+          )
+        }
+        if (item.type === "text_delta" && typeof item.delta === "string") {
+          replyText += item.delta
+        }
+      }
+    }
+  } catch (error) {
+    if (error instanceof PublicOperationError) throw error
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new PublicOperationError(500, `AI 生成失败：${detail}`)
+  } finally {
+    clearTimeout(timer)
+  }
+
+  return {
+    candidates: parseCandidates(replyText),
+    providerId,
+    modelId,
+  }
+}

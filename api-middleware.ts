@@ -40,27 +40,49 @@ export const devApiPlugin = (): Plugin => ({
     if (server.httpServer) {
       const httpServer = server.httpServer as HttpServer
       httpServer.on("upgrade", (req, socket, head) => {
-        if (!req.url?.match(/^\/api\/ios\/devices\/[^/]+\/vnc-ws(\?|$)/)) {
+        if (req.url?.match(/^\/api\/ios\/devices\/[^/]+\/vnc-ws(\?|$)/)) {
+          void server
+            .ssrLoadModule("/src/server/ios/vnc-ws-bridge.ts")
+            .then((mod) => {
+              const fn = (
+                mod as {
+                  handleIosVncUpgrade: (
+                    r: IncomingMessage,
+                    s: typeof socket,
+                    h: Buffer
+                  ) => boolean
+                }
+              ).handleIosVncUpgrade
+              fn(req, socket, head)
+            })
+            .catch((error: unknown) => {
+              console.error("[hostdeck] iOS VNC WS 桥加载失败", error)
+              socket.destroy()
+            })
           return
         }
-        void server
-          .ssrLoadModule("/src/server/ios/vnc-ws-bridge.ts")
-          .then((mod) => {
-            const fn = (
-              mod as {
-                handleIosVncUpgrade: (
-                  r: IncomingMessage,
-                  s: typeof socket,
-                  h: Buffer
-                ) => boolean
-              }
-            ).handleIosVncUpgrade
-            fn(req, socket, head)
-          })
-          .catch((error: unknown) => {
-            console.error("[hostdeck] iOS VNC WS 桥加载失败", error)
-            socket.destroy()
-          })
+        if (
+          req.url?.match(/^\/api\/linux-qq\/instances\/[^/]+\/vnc-ws(\?|$)/)
+        ) {
+          void server
+            .ssrLoadModule("/src/server/linux-qq/vnc-ws-bridge.ts")
+            .then((mod) => {
+              const fn = (
+                mod as {
+                  handleLinuxQqVncUpgrade: (
+                    r: IncomingMessage,
+                    s: typeof socket,
+                    h: Buffer
+                  ) => boolean
+                }
+              ).handleLinuxQqVncUpgrade
+              fn(req, socket, head)
+            })
+            .catch((error: unknown) => {
+              console.error("[hostdeck] Linux QQ VNC WS 桥加载失败", error)
+              socket.destroy()
+            })
+        }
       })
     }
 

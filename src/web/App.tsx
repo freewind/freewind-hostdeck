@@ -107,6 +107,7 @@ import { ServerConfigCard } from "@web/features/hosts/ServerConfigCard"
 import { useServerConfigQuery } from "@web/features/hosts/server-config-queries"
 import { useSyncedHost } from "@web/features/hosts/use-synced-host"
 import { IosPage } from "@web/features/ios/IosPage"
+import { LinuxQqPage } from "@web/features/linux-qq/LinuxQqPage"
 import { McpBridgePage } from "@web/features/mcp-bridge/McpBridgePage"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
 import { MediaPage } from "@web/features/media/MediaPage"
@@ -982,6 +983,9 @@ export const App = () => {
                           instance={napcatInstance}
                           onOpenDocker={() => selectFeature("docker")}
                         />
+                      ) : null}
+                      {feature === "linux-qq" ? (
+                        <LinuxQqPage key={effectiveScopedHostId} />
                       ) : null}
                       {feature === "android-qq" ? (
                         <AndroidQqPage

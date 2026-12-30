@@ -52,6 +52,7 @@ export * from "./hardware"
 export * from "./host-target"
 export * from "./hosts"
 export * from "./ios"
+export * from "./linux-qq"
 export {
   getWebDeviceId,
   LOGDUCK_APP,
