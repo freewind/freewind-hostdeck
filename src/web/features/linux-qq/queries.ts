@@ -3,20 +3,27 @@ import type {
   LinuxQqAiSuggestBody,
   LinuxQqClipboardBody,
   LinuxQqCreateBody,
+  LinuxQqHistoryQuery,
+  LinuxQqHistorySyncBody,
   LinuxQqInputBody,
   LinuxQqMetaUpdateBody,
+  LinuxQqOpenChatBody,
 } from "@shared/api-contract"
 import {
   createLinuxQqInstance,
   fetchAiPersonasForHost,
+  fetchLinuxQqHistory,
   fetchLinuxQqInstances,
   fetchLinuxQqLogs,
+  fetchLinuxQqSessions,
   fetchPiModelsForHost,
   inspectLinuxQqOcr,
+  openLinuxQqChat,
   runLinuxQqAction,
   runLinuxQqInput,
   sendLinuxQqClipboard,
   suggestLinuxQqAiReply,
+  syncLinuxQqHistory,
   updateLinuxQqMeta,
 } from "@shared/client-api"
 import { describeError } from "@shared/format"
@@ -28,6 +35,10 @@ export const linuxQqKeys = {
   instances: () => ["linux-qq", "instances"] as const,
   logs: (name: string) => ["linux-qq", "logs", name] as const,
   ocr: (name: string) => ["linux-qq", "ocr", name] as const,
+  sessions: (name: string) => ["linux-qq", "sessions", name] as const,
+  history: (name: string, query: Partial<LinuxQqHistoryQuery>) =>
+    ["linux-qq", "history", name, query] as const,
+  historyAll: (name: string) => ["linux-qq", "history", name] as const,
   personas: () => ["linux-qq", "ai-personas"] as const,
   models: () => ["linux-qq", "pi-models"] as const,
 }
@@ -141,3 +152,58 @@ export const useSuggestLinuxQqAiReply = (name: string) =>
       toast.error(describeError(error))
     },
   })
+
+export const useLinuxQqSessions = (name: string, enabled: boolean) =>
+  useQuery({
+    queryKey: linuxQqKeys.sessions(name),
+    queryFn: () => fetchLinuxQqSessions(name),
+    enabled,
+    staleTime: 10_000,
+  })
+
+export const useLinuxQqHistory = (
+  name: string,
+  query: Partial<LinuxQqHistoryQuery>
+) =>
+  useQuery({
+    queryKey: linuxQqKeys.history(name, query),
+    queryFn: () => fetchLinuxQqHistory(name, query),
+    staleTime: 10_000,
+  })
+
+export const useOpenLinuxQqChat = (name: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: LinuxQqOpenChatBody) => openLinuxQqChat(name, body),
+    onSuccess: (res) => {
+      if (res.opened) {
+        toast.success(`已打开会话：${res.activeChat || res.target || "目标"}`)
+      } else {
+        toast.error("未在搜索结果中找到匹配会话")
+      }
+      void qc.invalidateQueries({ queryKey: linuxQqKeys.sessions(name) })
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useSyncLinuxQqHistory = (name: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: LinuxQqHistorySyncBody) =>
+      syncLinuxQqHistory(name, body),
+    onSuccess: (res) => {
+      const label = res.mode === "backfill" ? "全量滚动同步" : "增量同步"
+      toast.success(
+        `${label}完成：新增 ${res.inserted} 条，跳过 ${res.skipped} 条（共 ${res.total} 条）`
+      )
+      void qc.invalidateQueries({ queryKey: linuxQqKeys.historyAll(name) })
+      void qc.invalidateQueries({ queryKey: linuxQqKeys.sessions(name) })
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}

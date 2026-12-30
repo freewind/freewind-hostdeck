@@ -4,12 +4,22 @@ import path from "node:path"
 import {
   LinuxQqClipboardBodySchema,
   LinuxQqCreateBodySchema,
+  LinuxQqHistorySyncBodySchema,
   LinuxQqInputBodySchema,
   LinuxQqInstanceNameSchema,
+  LinuxQqOpenChatBodySchema,
 } from "@shared/api-contract"
 import { buildLinuxQqVncWsUrl, setActiveHostId } from "@shared/client-api"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import {
+  type AtspiStaticToken,
+  computeHistoryFingerprint,
+  extractIncrementalPrefix,
+  indexMessagesOldestFirst,
+  mergeOverlappingPages,
+  parseHistoryTokens,
+} from "./atspi"
 import { LinuxQqStore } from "./store"
 
 const tempDirs: string[] = []
@@ -46,6 +56,146 @@ describe("LinuxQqStore", () => {
     store.deleteMeta("linux-qq-1")
     expect(store.getMeta("linux-qq-1").displayName).toBe("")
     expect(store.getAllMeta().size).toBe(0)
+  })
+
+  it("archives history messages idempotently and supports incremental append with duplicates", () => {
+    const store = new LinuxQqStore(createTempDb())
+    const mk = (
+      msgDate: string,
+      msgTime: string,
+      sender: string,
+      content: string
+    ) => ({
+      msgDate,
+      msgTime,
+      sender,
+      content,
+      fingerprint: computeHistoryFingerprint({
+        msgDate,
+        msgTime,
+        sender,
+        content,
+      }),
+    })
+
+    // 首次全量同步（最新在前）
+    const initial = [
+      mk("2026/12/30", "12:10", "任我行行行", "你好"),
+      mk("2026/12/30", "12:10", "任我行行行", "你好"),
+      mk("2026/12/30", "12:04", "任我行行行", "再发一句"),
+    ]
+    const indexed1 = indexMessagesOldestFirst(initial, new Map(), 0)
+    const r1 = store.insertMessages("linux-qq-1", "Freewind", indexed1, {
+      mode: "backfill",
+      reachedEnd: true,
+    })
+    expect(r1.inserted).toBe(3)
+    expect(r1.skipped).toBe(0)
+    expect(r1.total).toBe(3)
+
+    // 重复全量同步必须幂等跳过
+    const r2 = store.insertMessages("linux-qq-1", "Freewind", indexed1, {
+      mode: "backfill",
+      reachedEnd: true,
+    })
+    expect(r2.inserted).toBe(0)
+    expect(r2.skipped).toBe(3)
+    expect(r2.total).toBe(3)
+
+    // 同一分钟再新增第 3 条相同的「你好」
+    const latest = [mk("2026/12/30", "12:10", "任我行行行", "你好"), ...initial]
+    const known = store.getNewestFingerprints("linux-qq-1", "Freewind", 40)
+    const { prefix, matchedAnchor } = extractIncrementalPrefix(latest, known)
+    expect(matchedAnchor).toBe(true)
+    expect(prefix).toHaveLength(1)
+
+    const counts = store.getFingerprintCounts(
+      "linux-qq-1",
+      "Freewind",
+      prefix.map((m) => m.fingerprint)
+    )
+    const indexed3 = indexMessagesOldestFirst(
+      prefix,
+      counts,
+      store.getMaxSeq("linux-qq-1", "Freewind")
+    )
+    const r3 = store.insertMessages("linux-qq-1", "Freewind", indexed3, {
+      mode: "incremental",
+      reachedEnd: false,
+    })
+    expect(r3.inserted).toBe(1)
+    expect(r3.total).toBe(4)
+
+    const list = store.listMessages("linux-qq-1", {
+      chatName: "Freewind",
+      q: "再发",
+      limit: 20,
+      offset: 0,
+    })
+    expect(list.total).toBe(1)
+    expect(list.items[0]?.content).toBe("再发一句")
+
+    const states = store.listSyncStates("linux-qq-1")
+    expect(states).toHaveLength(1)
+    expect(states[0]?.reachedEnd).toBe(true)
+    expect(states[0]?.totalCount).toBe(4)
+  })
+})
+
+describe("AT-SPI history parser", () => {
+  const tok = (text: string, x: number, y: number): AtspiStaticToken => ({
+    text,
+    x,
+    y,
+    w: Math.max(8, text.length * 8),
+    h: 16,
+  })
+
+  it("joins single-char static nodes and carries date across scrolled pages", () => {
+    const page1: AtspiStaticToken[] = [
+      tok("全部", 100, 80),
+      tok("图片/视频", 160, 80),
+      tok("2026/12/30", 120, 140),
+      tok("任我行行行", 100, 180),
+      tok("12:10", 300, 180),
+      tok("h", 100, 206),
+      tok("e", 108, 206),
+      tok("l", 116, 206),
+      tok("l", 124, 206),
+      tok("o", 132, 206),
+      tok("任我行行行", 100, 240),
+      tok("12:04", 300, 240),
+      tok("再", 100, 266),
+      tok("发", 114, 266),
+      tok("一", 128, 266),
+      tok("句", 142, 266),
+    ]
+    const page2: AtspiStaticToken[] = [
+      // 翻页后顶部日期头滚出屏幕，沿用 page1 的最后日期
+      tok("任我行行行", 100, 140),
+      tok("12:04", 300, 140),
+      tok("再", 100, 166),
+      tok("发", 114, 166),
+      tok("一", 128, 166),
+      tok("句", 142, 166),
+      tok("任我行行行", 100, 200),
+      tok("12:00", 300, 200),
+      tok("2", 100, 226),
+      tok("3", 108, 226),
+    ]
+
+    const p1 = parseHistoryTokens(page1)
+    const p2 = parseHistoryTokens(page2, p1[p1.length - 1]?.msgDate)
+    const merged = mergeOverlappingPages([p1, p2, p2])
+    expect(
+      merged.map((m) => `${m.msgDate} ${m.msgTime} ${m.sender}: ${m.content}`)
+    ).toMatchInlineSnapshot(`
+      [
+        "2026/12/30 12:10 任我行行行: hello",
+        "2026/12/30 12:04 任我行行行: 再发一句",
+        "2026/12/30 12:00 任我行行行: 23",
+      ]
+    `)
   })
 })
 
@@ -96,6 +246,15 @@ describe("linux-qq schemas", () => {
     expect(
       LinuxQqCreateBodySchema.safeParse({ proxyUrl: "ftp://bad" }).success
     ).toBe(false)
+
+    expect(LinuxQqOpenChatBodySchema.parse({ query: " Freewind " })).toEqual({
+      query: "Freewind",
+    })
+
+    expect(LinuxQqHistorySyncBodySchema.parse({})).toEqual({
+      mode: "incremental",
+      maxScrolls: 30,
+    })
   })
 
   it("builds local and remote-proxied WebSocket URLs based on activeHostId", () => {

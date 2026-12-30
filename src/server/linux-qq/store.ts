@@ -2,7 +2,13 @@ import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { SETTINGS_DATABASE_FILE } from "@server/env"
-import type { LinuxQqMetaUpdateBody } from "@shared/api-contract"
+import type {
+  LinuxQqHistoryMessage,
+  LinuxQqHistorySyncMode,
+  LinuxQqHistorySyncState,
+  LinuxQqMetaUpdateBody,
+} from "@shared/api-contract"
+import type { IndexedHistoryMessage } from "./atspi"
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS linux_qq_instances (
@@ -14,6 +20,34 @@ const SCHEMA = `
     ai_thinking_level TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
     updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS linux_qq_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    instance_name TEXT NOT NULL,
+    chat_name TEXT NOT NULL,
+    msg_date TEXT NOT NULL,
+    msg_time TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    content TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    occurrence INTEGER NOT NULL DEFAULT 0,
+    seq INTEGER NOT NULL DEFAULT 0,
+    captured_at INTEGER NOT NULL,
+    UNIQUE(instance_name, chat_name, fingerprint, occurrence)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_linux_qq_messages_lookup
+    ON linux_qq_messages (instance_name, chat_name, msg_date DESC, msg_time DESC, seq DESC);
+
+  CREATE TABLE IF NOT EXISTS linux_qq_sync_state (
+    instance_name TEXT NOT NULL,
+    chat_name TEXT NOT NULL,
+    last_sync_at INTEGER NOT NULL,
+    last_backfill_at INTEGER,
+    total_count INTEGER NOT NULL DEFAULT 0,
+    reached_end INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (instance_name, chat_name)
   );
 `
 
@@ -121,6 +155,204 @@ export class LinuxQqStore {
 
   deleteMeta(name: string): void {
     this.db.prepare("DELETE FROM linux_qq_instances WHERE name = ?").run(name)
+  }
+
+  getMaxSeq(instanceName: string, chatName: string): number {
+    const row = this.db
+      .prepare(
+        "SELECT COALESCE(MAX(seq), 0) AS max_seq FROM linux_qq_messages WHERE instance_name = ? AND chat_name = ?"
+      )
+      .get(instanceName, chatName) as { max_seq: number } | undefined
+    return row?.max_seq ?? 0
+  }
+
+  getNewestFingerprints(
+    instanceName: string,
+    chatName: string,
+    limit = 40
+  ): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT fingerprint FROM linux_qq_messages
+         WHERE instance_name = ? AND chat_name = ?
+         ORDER BY msg_date DESC, msg_time DESC, seq DESC
+         LIMIT ?`
+      )
+      .all(instanceName, chatName, limit) as Array<{ fingerprint: string }>
+    return rows.map((row) => row.fingerprint)
+  }
+
+  getFingerprintCounts(
+    instanceName: string,
+    chatName: string,
+    fingerprints: string[]
+  ): Map<string, number> {
+    const counts = new Map<string, number>()
+    if (fingerprints.length === 0) return counts
+    const unique = [...new Set(fingerprints)]
+    const stmt = this.db.prepare(
+      `SELECT COUNT(*) AS cnt FROM linux_qq_messages
+       WHERE instance_name = ? AND chat_name = ? AND fingerprint = ?`
+    )
+    for (const fp of unique) {
+      const row = stmt.get(instanceName, chatName, fp) as
+        | { cnt: number }
+        | undefined
+      if (row && row.cnt > 0) counts.set(fp, row.cnt)
+    }
+    return counts
+  }
+
+  insertMessages(
+    instanceName: string,
+    chatName: string,
+    messages: IndexedHistoryMessage[],
+    options: { mode: LinuxQqHistorySyncMode; reachedEnd: boolean }
+  ): { inserted: number; skipped: number; total: number; syncedAt: number } {
+    const syncedAt = Date.now()
+    let inserted = 0
+    let skipped = 0
+    const insertStmt = this.db.prepare(
+      `INSERT OR IGNORE INTO linux_qq_messages (
+         instance_name, chat_name, msg_date, msg_time, sender,
+         content, fingerprint, occurrence, seq, captured_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+
+    this.db.exec("BEGIN")
+    try {
+      for (const msg of messages) {
+        const res = insertStmt.run(
+          instanceName,
+          chatName,
+          msg.msgDate,
+          msg.msgTime,
+          msg.sender,
+          msg.content,
+          msg.fingerprint,
+          msg.occurrence,
+          msg.seq,
+          syncedAt
+        )
+        if (Number(res.changes) > 0) inserted += 1
+        else skipped += 1
+      }
+
+      const totalRow = this.db
+        .prepare(
+          "SELECT COUNT(*) AS cnt FROM linux_qq_messages WHERE instance_name = ? AND chat_name = ?"
+        )
+        .get(instanceName, chatName) as { cnt: number } | undefined
+      const total = totalRow?.cnt ?? 0
+
+      this.db
+        .prepare(
+          `INSERT INTO linux_qq_sync_state (
+             instance_name, chat_name, last_sync_at, last_backfill_at,
+             total_count, reached_end
+           ) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(instance_name, chat_name) DO UPDATE SET
+             last_sync_at = excluded.last_sync_at,
+             last_backfill_at = COALESCE(excluded.last_backfill_at, linux_qq_sync_state.last_backfill_at),
+             total_count = excluded.total_count,
+             reached_end = MAX(linux_qq_sync_state.reached_end, excluded.reached_end)`
+        )
+        .run(
+          instanceName,
+          chatName,
+          syncedAt,
+          options.mode === "backfill" ? syncedAt : null,
+          total,
+          options.reachedEnd ? 1 : 0
+        )
+
+      this.db.exec("COMMIT")
+      return { inserted, skipped, total, syncedAt }
+    } catch (error) {
+      this.db.exec("ROLLBACK")
+      throw error
+    }
+  }
+
+  listSyncStates(instanceName: string): LinuxQqHistorySyncState[] {
+    const rows = this.db
+      .prepare(
+        `SELECT chat_name, last_sync_at, last_backfill_at, total_count, reached_end
+         FROM linux_qq_sync_state
+         WHERE instance_name = ?
+         ORDER BY last_sync_at DESC`
+      )
+      .all(instanceName) as Array<{
+      chat_name: string
+      last_sync_at: number
+      last_backfill_at: number | null
+      total_count: number
+      reached_end: number
+    }>
+    return rows.map((row) => ({
+      chatName: row.chat_name,
+      lastSyncAt: row.last_sync_at,
+      lastBackfillAt: row.last_backfill_at,
+      totalCount: row.total_count,
+      reachedEnd: row.reached_end > 0,
+    }))
+  }
+
+  listMessages(
+    instanceName: string,
+    options: { chatName?: string; q?: string; limit: number; offset: number }
+  ): { total: number; items: LinuxQqHistoryMessage[] } {
+    const where: string[] = ["instance_name = ?"]
+    const params: Array<string | number> = [instanceName]
+    if (options.chatName) {
+      where.push("chat_name = ?")
+      params.push(options.chatName)
+    }
+    if (options.q) {
+      where.push("(content LIKE ? OR sender LIKE ?)")
+      const pattern = `%${options.q}%`
+      params.push(pattern, pattern)
+    }
+    const whereSql = where.join(" AND ")
+
+    const totalRow = this.db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM linux_qq_messages WHERE ${whereSql}`
+      )
+      .get(...params) as { cnt: number } | undefined
+
+    const rows = this.db
+      .prepare(
+        `SELECT id, instance_name, chat_name, msg_date, msg_time, sender, content, captured_at
+         FROM linux_qq_messages
+         WHERE ${whereSql}
+         ORDER BY msg_date DESC, msg_time DESC, seq DESC
+         LIMIT ? OFFSET ?`
+      )
+      .all(...params, options.limit, options.offset) as Array<{
+      id: number
+      instance_name: string
+      chat_name: string
+      msg_date: string
+      msg_time: string
+      sender: string
+      content: string
+      captured_at: number
+    }>
+
+    return {
+      total: totalRow?.cnt ?? 0,
+      items: rows.map((row) => ({
+        id: row.id,
+        instanceName: row.instance_name,
+        chatName: row.chat_name,
+        msgDate: row.msg_date,
+        msgTime: row.msg_time,
+        sender: row.sender,
+        content: row.content,
+        capturedAt: row.captured_at,
+      })),
+    }
   }
 }
 

@@ -13,6 +13,10 @@ import {
   LinuxQqAiSuggestResponseSchema,
   LinuxQqClipboardBodySchema,
   LinuxQqCreateBodySchema,
+  LinuxQqHistoryQuerySchema,
+  LinuxQqHistoryResponseSchema,
+  LinuxQqHistorySyncBodySchema,
+  LinuxQqHistorySyncResponseSchema,
   LinuxQqInputBodySchema,
   LinuxQqInstancePathParamsSchema,
   LinuxQqInstanceSchema,
@@ -21,6 +25,9 @@ import {
   LinuxQqLogsResponseSchema,
   LinuxQqMetaUpdateBodySchema,
   LinuxQqOcrResponseSchema,
+  LinuxQqOpenChatBodySchema,
+  LinuxQqOpenChatResponseSchema,
+  LinuxQqSessionsResponseSchema,
 } from "../schemas/linux-qq"
 
 export const linuxQqRoutes = {
@@ -137,6 +144,60 @@ export const linuxQqRoutes = {
     },
     responses: {
       200: jsonContent(LinuxQqAiSuggestResponseSchema, "候选回复列表"),
+      ...errorResponses(404, 409),
+      ...commonErrorResponses,
+    },
+  }),
+  listLinuxQqSessions: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.linuxQqSessions),
+    summary: "通过 AT-SPI 读取官方 Linux QQ 左侧最近会话与当前打开对象",
+    request: { params: LinuxQqInstancePathParamsSchema },
+    responses: {
+      200: jsonContent(LinuxQqSessionsResponseSchema, "会话列表与界面状态"),
+      ...errorResponses(404, 409),
+      ...commonErrorResponses,
+    },
+  }),
+  openLinuxQqChat: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.linuxQqOpenChat),
+    summary: "通过 AT-SPI 切换或搜索打开指定联系人/群会话",
+    request: {
+      params: LinuxQqInstancePathParamsSchema,
+      body: jsonBody(LinuxQqOpenChatBodySchema),
+    },
+    responses: {
+      200: jsonContent(LinuxQqOpenChatResponseSchema, "打开会话结果"),
+      ...errorResponses(400, 404, 409),
+      ...commonErrorResponses,
+    },
+  }),
+  syncLinuxQqHistory: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.linuxQqHistorySync),
+    summary:
+      "通过 AT-SPI 滚动「聊天记录」弹窗抓取全量历史或增量新消息并归档到 SQLite",
+    request: {
+      params: LinuxQqInstancePathParamsSchema,
+      body: jsonBody(LinuxQqHistorySyncBodySchema),
+    },
+    responses: {
+      200: jsonContent(LinuxQqHistorySyncResponseSchema, "同步统计结果"),
+      ...errorResponses(400, 404, 409),
+      ...commonErrorResponses,
+    },
+  }),
+  listLinuxQqHistory: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.linuxQqHistory),
+    summary: "查询 HostDeck 本地 SQLite 归档的 Linux QQ 历史消息",
+    request: {
+      params: LinuxQqInstancePathParamsSchema,
+      query: LinuxQqHistoryQuerySchema,
+    },
+    responses: {
+      200: jsonContent(LinuxQqHistoryResponseSchema, "归档历史消息"),
       ...errorResponses(404, 409),
       ...commonErrorResponses,
     },

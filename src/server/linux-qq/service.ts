@@ -17,16 +17,34 @@ import type {
   LinuxQqAiSuggestResponse,
   LinuxQqClipboardBody,
   LinuxQqCreateBody,
+  LinuxQqHistoryQuery,
+  LinuxQqHistoryResponse,
+  LinuxQqHistorySyncBody,
+  LinuxQqHistorySyncResponse,
   LinuxQqInputBody,
   LinuxQqInstance,
   LinuxQqInstancesResponse,
   LinuxQqLogsResponse,
   LinuxQqMetaUpdateBody,
   LinuxQqOcrResponse,
+  LinuxQqOpenChatBody,
+  LinuxQqOpenChatResponse,
+  LinuxQqSessionsResponse,
   LinuxQqShortcutKey,
   LinuxQqStage,
 } from "@shared/api-contract"
 import { LINUX_QQ_DEFAULT_IMAGE } from "@shared/api-contract"
+import {
+  ATSPI_PYTHON_SCRIPT,
+  type AtspiHistoryRawPayload,
+  type AtspiOpenPayload,
+  type AtspiSessionsPayload,
+  extractIncrementalPrefix,
+  indexMessagesOldestFirst,
+  mergeOverlappingPages,
+  type ParsedHistoryMessage,
+  parseHistoryTokens,
+} from "./atspi"
 import {
   getLinuxQqStore,
   type LinuxQqMetaRecord,
@@ -39,7 +57,29 @@ const LABEL_FILTER = "hostdeck.kind=linux-qq"
 const BASE_VNC_PORT = 5911
 const COMMAND_TIMEOUT_MS = 20_000
 const SCREEN_TIMEOUT_MS = 15_000
+const ATSPI_TIMEOUT_MS = 25_000
+const ATSPI_SYNC_TIMEOUT_MS = 180_000
 const AI_TIMEOUT_MS = 60_000
+const ATSPI_DBUS_ADDR = "unix:path=/home/qq/.run/bus"
+
+/**
+ * 按容器实例名串行化所有会抢焦点/剪贴板/滚动条的 UI 操作。
+ */
+const instanceLocks = new Map<string, Promise<unknown>>()
+
+const runExclusive = <T>(name: string, fn: () => Promise<T>): Promise<T> => {
+  const prev = instanceLocks.get(name) ?? Promise.resolve()
+  const next = prev.catch(() => undefined).then(fn)
+  instanceLocks.set(
+    name,
+    next.finally(() => {
+      if (instanceLocks.get(name) === next) {
+        instanceLocks.delete(name)
+      }
+    })
+  )
+  return next
+}
 
 const DOCKER_BIN_CANDIDATES = [
   "docker",
@@ -665,78 +705,81 @@ const decodeBase64Image = (raw: string): Buffer => {
 export const sendLinuxQqClipboard = async (
   name: string,
   body: LinuxQqClipboardBody
-): Promise<ActionResponse> => {
-  await ensureRunning(name)
-  if (body.kind === "text") {
-    await dockerExecWithStdin(
-      [
-        "exec",
-        "-i",
-        name,
-        "env",
-        "DISPLAY=:1",
-        "xclip",
-        "-selection",
-        "clipboard",
-      ],
-      Buffer.from(body.text, "utf8")
-    )
-  } else {
-    const imgBuf = decodeBase64Image(body.imageBase64)
-    await dockerExecWithStdin(
-      [
-        "exec",
-        "-i",
-        name,
-        "env",
-        "DISPLAY=:1",
-        "xclip",
-        "-selection",
-        "clipboard",
-        "-t",
-        "image/png",
-      ],
-      imgBuf
-    )
-  }
-
-  if (body.mode === "copy") {
-    return {
-      message:
-        body.kind === "text" ? "已复制到容器剪贴板" : "已复制图片到容器剪贴板",
+): Promise<ActionResponse> =>
+  runExclusive(name, async () => {
+    await ensureRunning(name)
+    if (body.kind === "text") {
+      await dockerExecWithStdin(
+        [
+          "exec",
+          "-i",
+          name,
+          "env",
+          "DISPLAY=:1",
+          "xclip",
+          "-selection",
+          "clipboard",
+        ],
+        Buffer.from(body.text, "utf8")
+      )
+    } else {
+      const imgBuf = decodeBase64Image(body.imageBase64)
+      await dockerExecWithStdin(
+        [
+          "exec",
+          "-i",
+          name,
+          "env",
+          "DISPLAY=:1",
+          "xclip",
+          "-selection",
+          "clipboard",
+          "-t",
+          "image/png",
+        ],
+        imgBuf
+      )
     }
-  }
 
-  await sleep(80)
-  await dockerExec(
-    [
-      "exec",
-      name,
-      "env",
-      "DISPLAY=:1",
-      "xdotool",
-      "key",
-      "--clearmodifiers",
-      "ctrl+v",
-    ],
-    8_000
-  )
+    if (body.mode === "copy") {
+      return {
+        message:
+          body.kind === "text"
+            ? "已复制到容器剪贴板"
+            : "已复制图片到容器剪贴板",
+      }
+    }
 
-  if (body.mode === "send") {
-    await sleep(120)
+    await sleep(80)
     await dockerExec(
-      ["exec", name, "env", "DISPLAY=:1", "xdotool", "key", "Return"],
+      [
+        "exec",
+        name,
+        "env",
+        "DISPLAY=:1",
+        "xdotool",
+        "key",
+        "--clearmodifiers",
+        "ctrl+v",
+      ],
       8_000
     )
-    return {
-      message: body.kind === "text" ? "已粘贴并发送文本" : "已粘贴并发送图片",
+
+    if (body.mode === "send") {
+      await sleep(120)
+      await dockerExec(
+        ["exec", name, "env", "DISPLAY=:1", "xdotool", "key", "Return"],
+        8_000
+      )
+      return {
+        message: body.kind === "text" ? "已粘贴并发送文本" : "已粘贴并发送图片",
+      }
     }
-  }
-  return {
-    message:
-      body.kind === "text" ? "已粘贴到当前输入框" : "已粘贴图片到当前输入框",
-  }
-}
+    return {
+      message:
+        body.kind === "text" ? "已粘贴到当前输入框" : "已粘贴图片到当前输入框",
+    }
+  })
 
 const KEY_MAP: Record<LinuxQqShortcutKey, string> = {
   search: "ctrl+f",
@@ -754,53 +797,275 @@ const KEY_MAP: Record<LinuxQqShortcutKey, string> = {
 export const runLinuxQqInput = async (
   name: string,
   body: LinuxQqInputBody
-): Promise<ActionResponse> => {
-  await ensureRunning(name)
-  if (body.action === "click") {
-    const args = [
-      "exec",
-      name,
-      "env",
-      "DISPLAY=:1",
-      "xdotool",
-      "mousemove",
-      "--sync",
-      String(body.x),
-      String(body.y),
-      "click",
-      ...(body.double ? ["--repeat", "2"] : []),
-      String(body.button),
-    ]
-    await dockerExec(args, 8_000)
-    return { message: `已点击 (${body.x}, ${body.y})` }
-  }
-  if (body.action === "scroll") {
-    const button = body.direction === "up" ? "4" : "5"
-    const args = ["exec", name, "env", "DISPLAY=:1", "xdotool"]
-    if (body.x !== undefined && body.y !== undefined) {
-      args.push("mousemove", "--sync", String(body.x), String(body.y))
+): Promise<ActionResponse> =>
+  runExclusive(name, async () => {
+    await ensureRunning(name)
+    if (body.action === "click") {
+      const args = [
+        "exec",
+        name,
+        "env",
+        "DISPLAY=:1",
+        "xdotool",
+        "mousemove",
+        String(body.x),
+        String(body.y),
+        "click",
+        ...(body.double ? ["--repeat", "2"] : []),
+        String(body.button),
+      ]
+      await dockerExec(args, 8_000)
+      return { message: `已点击 (${body.x}, ${body.y})` }
     }
-    args.push("click", "--repeat", String(body.steps), button)
-    await dockerExec(args, 8_000)
+    if (body.action === "scroll") {
+      const button = body.direction === "up" ? "4" : "5"
+      const args = ["exec", name, "env", "DISPLAY=:1", "xdotool"]
+      if (body.x !== undefined && body.y !== undefined) {
+        args.push("mousemove", String(body.x), String(body.y))
+      }
+      args.push("click", "--repeat", String(body.steps), button)
+      await dockerExec(args, 8_000)
+      return {
+        message: body.direction === "up" ? "已向上滚动" : "已向下滚动",
+      }
+    }
+    const key = KEY_MAP[body.key]
+    await dockerExec(
+      [
+        "exec",
+        name,
+        "env",
+        "DISPLAY=:1",
+        "xdotool",
+        "key",
+        "--clearmodifiers",
+        key,
+      ],
+      8_000
+    )
+    return { message: `已发送按键 ${key}` }
+  })
+
+const dockerExecAtspi = <T>(
+  name: string,
+  command: "sessions" | "open" | "history_sync",
+  payload: Record<string, unknown>,
+  timeout = ATSPI_TIMEOUT_MS
+): Promise<T> =>
+  new Promise((resolve, reject) => {
+    const bin = resolveDockerBin()
+    const child = spawn(
+      bin,
+      [
+        "exec",
+        "-i",
+        name,
+        "env",
+        "DISPLAY=:1",
+        `DBUS_SESSION_BUS_ADDRESS=${ATSPI_DBUS_ADDR}`,
+        "python3",
+        "-",
+        command,
+        JSON.stringify(payload),
+      ],
+      { stdio: ["pipe", "pipe", "pipe"] }
+    )
+    const stdoutChunks: Buffer[] = []
+    const stderrChunks: Buffer[] = []
+    let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      child.kill("SIGKILL")
+      reject(
+        new PublicOperationError(409, "AT-SPI 操作超时，请确认 QQ 画面响应正常")
+      )
+    }, timeout)
+
+    child.stdout.on("data", (chunk: Buffer) => stdoutChunks.push(chunk))
+    child.stderr.on("data", (chunk: Buffer) => stderrChunks.push(chunk))
+    child.on("error", (err) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      reject(new PublicOperationError(409, `AT-SPI 执行失败：${err.message}`))
+    })
+    child.on("close", (code) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      const stdout = Buffer.concat(stdoutChunks).toString("utf8").trim()
+      const stderr = Buffer.concat(stderrChunks).toString("utf8").trim()
+      if (code !== 0) {
+        reject(
+          new PublicOperationError(
+            409,
+            stderr || stdout || `AT-SPI 退出码 ${code}`
+          )
+        )
+        return
+      }
+      try {
+        resolve(JSON.parse(stdout) as T)
+      } catch {
+        reject(
+          new PublicOperationError(
+            500,
+            `AT-SPI 返回结果解析失败：${stdout.slice(0, 200)}`
+          )
+        )
+      }
+    })
+    child.stdin.on("error", () => {
+      // 子进程提前退出时忽略 EPIPE，交由 close 统一报错
+    })
+    child.stdin.end(Buffer.from(ATSPI_PYTHON_SCRIPT, "utf8"))
+  })
+
+export const listLinuxQqSessions = async (
+  name: string
+): Promise<LinuxQqSessionsResponse> =>
+  runExclusive(name, async () => {
+    await ensureRunning(name)
+    const res = await dockerExecAtspi<AtspiSessionsPayload>(
+      name,
+      "sessions",
+      {}
+    )
     return {
-      message: body.direction === "up" ? "已向上滚动" : "已向下滚动",
+      sampledAt: Date.now(),
+      stage: res.stage,
+      activeChat: res.activeChat,
+      sessions: res.sessions.map((item) => ({
+        name: item.name,
+        lastTime: item.lastTime,
+        preview: item.preview,
+      })),
     }
-  }
-  const key = KEY_MAP[body.key]
-  await dockerExec(
-    [
-      "exec",
+  })
+
+export const openLinuxQqChat = async (
+  name: string,
+  body: LinuxQqOpenChatBody
+): Promise<LinuxQqOpenChatResponse> =>
+  runExclusive(name, async () => {
+    await ensureRunning(name)
+    return dockerExecAtspi<AtspiOpenPayload>(name, "open", {
+      query: body.query,
+    })
+  })
+
+export const syncLinuxQqHistory = async (
+  name: string,
+  body: LinuxQqHistorySyncBody,
+  store: LinuxQqStore = getLinuxQqStore()
+): Promise<LinuxQqHistorySyncResponse> =>
+  runExclusive(name, async () => {
+    await ensureRunning(name)
+    const raw = await dockerExecAtspi<AtspiHistoryRawPayload>(
       name,
-      "env",
-      "DISPLAY=:1",
-      "xdotool",
-      "key",
-      "--clearmodifiers",
-      key,
-    ],
-    8_000
-  )
-  return { message: `已发送按键 ${key}` }
+      "history_sync",
+      {
+        mode: body.mode,
+        chatName: body.chatName ?? "",
+        maxScrolls: body.maxScrolls,
+      },
+      ATSPI_SYNC_TIMEOUT_MS
+    )
+
+    let lastSeenDate = ""
+    const parsedPages: ParsedHistoryMessage[][] = []
+    for (const pageTokens of raw.pages) {
+      const parsed = parseHistoryTokens(pageTokens, lastSeenDate)
+      if (parsed.length > 0) {
+        parsedPages.push(parsed)
+        const last = parsed[parsed.length - 1]
+        if (last?.msgDate) lastSeenDate = last.msgDate
+      }
+    }
+
+    const mergedNewestFirst = mergeOverlappingPages(parsedPages)
+    const chatName = raw.chatName
+
+    if (body.mode === "incremental") {
+      const knownNewest = store.getNewestFingerprints(name, chatName, 40)
+      const { prefix, matchedAnchor } = extractIncrementalPrefix(
+        mergedNewestFirst,
+        knownNewest
+      )
+      const baseOccurrence = matchedAnchor
+        ? store.getFingerprintCounts(
+            name,
+            chatName,
+            prefix.map((m) => m.fingerprint)
+          )
+        : new Map<string, number>()
+      const maxSeq = store.getMaxSeq(name, chatName)
+      const indexed = indexMessagesOldestFirst(prefix, baseOccurrence, maxSeq)
+      const stats = store.insertMessages(name, chatName, indexed, {
+        mode: body.mode,
+        reachedEnd: raw.reachedEnd,
+      })
+      return {
+        chatName,
+        mode: body.mode,
+        inserted: stats.inserted,
+        skipped: stats.skipped,
+        parsed: mergedNewestFirst.length,
+        total: stats.total,
+        scrolls: raw.scrolls,
+        reachedEnd: raw.reachedEnd,
+        closedModal: raw.closedModal,
+        matchedAnchor,
+        syncedAt: stats.syncedAt,
+      }
+    }
+
+    const maxSeq = store.getMaxSeq(name, chatName)
+    const indexed = indexMessagesOldestFirst(
+      mergedNewestFirst,
+      new Map<string, number>(),
+      maxSeq
+    )
+    const stats = store.insertMessages(name, chatName, indexed, {
+      mode: body.mode,
+      reachedEnd: raw.reachedEnd,
+    })
+    return {
+      chatName,
+      mode: body.mode,
+      inserted: stats.inserted,
+      skipped: stats.skipped,
+      parsed: mergedNewestFirst.length,
+      total: stats.total,
+      scrolls: raw.scrolls,
+      reachedEnd: raw.reachedEnd,
+      closedModal: raw.closedModal,
+      matchedAnchor: false,
+      syncedAt: stats.syncedAt,
+    }
+  })
+
+export const listLinuxQqHistory = async (
+  name: string,
+  query: LinuxQqHistoryQuery,
+  store: LinuxQqStore = getLinuxQqStore()
+): Promise<LinuxQqHistoryResponse> => {
+  await inspectManagedContainer(name)
+  const chats = store.listSyncStates(name)
+  const effectiveChat = query.chatName || chats[0]?.chatName || null
+  const result = store.listMessages(name, {
+    ...(effectiveChat ? { chatName: effectiveChat } : {}),
+    ...(query.q ? { q: query.q } : {}),
+    limit: query.limit,
+    offset: query.offset,
+  })
+  return {
+    chatName: effectiveChat,
+    chats,
+    total: result.total,
+    items: result.items,
+  }
 }
 
 const parseCandidates = (raw: string): string[] => {

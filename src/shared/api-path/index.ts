@@ -594,6 +594,10 @@ export const ApiPath = {
   linuxQqInput: `${API_BASE}/linux-qq/instances/:name/input`,
   linuxQqAiSuggest: `${API_BASE}/linux-qq/instances/:name/ai-suggest`,
   linuxQqVncWs: `${API_BASE}/linux-qq/instances/:name/vnc-ws`,
+  linuxQqSessions: `${API_BASE}/linux-qq/instances/:name/sessions`,
+  linuxQqOpenChat: `${API_BASE}/linux-qq/instances/:name/open`,
+  linuxQqHistorySync: `${API_BASE}/linux-qq/instances/:name/history/sync`,
+  linuxQqHistory: `${API_BASE}/linux-qq/instances/:name/history`,
   /** 手机 QQ（ADB + 无障碍 UI + hostdeck-agent 剪贴板）：最近会话、群列表、消息、发送/引用/@、实时画面。 */
   androidQqStatus: `${API_BASE}/android-qq/status`,
   androidQqChats: `${API_BASE}/android-qq/chats`,

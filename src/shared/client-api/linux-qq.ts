@@ -5,12 +5,19 @@ import type {
   LinuxQqAiSuggestResponse,
   LinuxQqClipboardBody,
   LinuxQqCreateBody,
+  LinuxQqHistoryQuery,
+  LinuxQqHistoryResponse,
+  LinuxQqHistorySyncBody,
+  LinuxQqHistorySyncResponse,
   LinuxQqInputBody,
   LinuxQqInstance,
   LinuxQqInstancesResponse,
   LinuxQqLogsResponse,
   LinuxQqMetaUpdateBody,
   LinuxQqOcrResponse,
+  LinuxQqOpenChatBody,
+  LinuxQqOpenChatResponse,
+  LinuxQqSessionsResponse,
 } from "@shared/api-contract"
 import { ApiPath } from "@shared/api-path"
 import { createDomainClient, unwrapResponse } from "./client"
@@ -101,6 +108,53 @@ export const suggestLinuxQqAiReply = async (
     await linuxQqApi.api["linux-qq"].instances[":name"]["ai-suggest"].$post({
       param: { name },
       json: body,
+    })
+  )
+
+export const fetchLinuxQqSessions = async (
+  name: string
+): Promise<LinuxQqSessionsResponse> =>
+  unwrapResponse(
+    await linuxQqApi.api["linux-qq"].instances[":name"].sessions.$get({
+      param: { name },
+    })
+  )
+
+export const openLinuxQqChat = async (
+  name: string,
+  body: LinuxQqOpenChatBody
+): Promise<LinuxQqOpenChatResponse> =>
+  unwrapResponse(
+    await linuxQqApi.api["linux-qq"].instances[":name"].open.$post({
+      param: { name },
+      json: body,
+    })
+  )
+
+export const syncLinuxQqHistory = async (
+  name: string,
+  body: LinuxQqHistorySyncBody
+): Promise<LinuxQqHistorySyncResponse> =>
+  unwrapResponse(
+    await linuxQqApi.api["linux-qq"].instances[":name"].history.sync.$post({
+      param: { name },
+      json: body,
+    })
+  )
+
+export const fetchLinuxQqHistory = async (
+  name: string,
+  query: Partial<LinuxQqHistoryQuery> = {}
+): Promise<LinuxQqHistoryResponse> =>
+  unwrapResponse(
+    await linuxQqApi.api["linux-qq"].instances[":name"].history.$get({
+      param: { name },
+      query: {
+        ...(query.chatName ? { chatName: query.chatName } : {}),
+        ...(query.q ? { q: query.q } : {}),
+        ...(query.limit !== undefined ? { limit: String(query.limit) } : {}),
+        ...(query.offset !== undefined ? { offset: String(query.offset) } : {}),
+      },
     })
   )
 

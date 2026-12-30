@@ -42,7 +42,13 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libasound2t64 \
+    && apt-get install -y --no-install-recommends \
+      at-spi2-core \
+      gir1.2-atspi-2.0 \
+      libasound2t64 \
+      libatk-adaptor \
+      python3-gi \
+      python3-pyatspi \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd -g 1000 qq \

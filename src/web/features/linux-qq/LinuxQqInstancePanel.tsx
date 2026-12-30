@@ -52,6 +52,7 @@ import {
   Trash2,
 } from "lucide-react"
 import { type ChangeEvent, type MouseEvent, useRef, useState } from "react"
+import { LinuxQqHistoryPanel } from "./LinuxQqHistoryPanel"
 import { LinuxQqLogsDialog } from "./LinuxQqLogsDialog"
 import { LinuxQqSettingsDialog } from "./LinuxQqSettingsDialog"
 import { LinuxQqVncPane } from "./LinuxQqVncPane"
@@ -87,6 +88,7 @@ export const LinuxQqInstancePanel = ({
   const [viewMode, setViewMode] = useState<"vnc" | "screen">("vnc")
   const [screenNonce, setScreenNonce] = useState(() => Date.now())
   const [ocrResult, setOcrResult] = useState<LinuxQqOcrResponse | null>(null)
+  const [aiHistoryContext, setAiHistoryContext] = useState("")
   const [draft, setDraft] = useState("")
   const [aiCandidates, setAiCandidates] = useState<string[]>([])
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -160,7 +162,9 @@ export const LinuxQqInstancePanel = ({
 
   const handleAiSuggest = async () => {
     const ocrContext =
-      ocrResult?.items.map((item) => item.text).join("\n") ?? ""
+      aiHistoryContext.trim() ||
+      ocrResult?.items.map((item) => item.text).join("\n") ||
+      ""
     const res = await aiMutation.mutateAsync({
       prompt: draft.trim(),
       ocrContext,
@@ -485,8 +489,28 @@ export const LinuxQqInstancePanel = ({
           </Alert>
         ) : null}
 
+        {/* AT-SPI 会话切换 + 全量滚动/增量消息归档 */}
+        <LinuxQqHistoryPanel
+          name={instance.name}
+          running={running}
+          onUseAiContext={(context) => setAiHistoryContext(context)}
+        />
+
         {/* 剪贴板文本/图片发送器 + AI 候选回复 */}
         <div className="flex flex-col gap-2 rounded-md border p-2.5">
+          {aiHistoryContext ? (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Badge variant="outline">已附带归档聊天上下文</Badge>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="ml-auto"
+                onClick={() => setAiHistoryContext("")}
+              >
+                清除
+              </Button>
+            </div>
+          ) : null}
           <Textarea
             rows={2}
             value={draft}

@@ -10,12 +10,16 @@ import {
   captureLinuxQqScreenPng,
   createLinuxQqInstance,
   inspectLinuxQqOcr,
+  listLinuxQqHistory,
   listLinuxQqInstances,
+  listLinuxQqSessions,
+  openLinuxQqChat,
   readLinuxQqLogs,
   runLinuxQqAction,
   runLinuxQqInput,
   sendLinuxQqClipboard,
   suggestLinuxQqAiReply,
+  syncLinuxQqHistory,
   updateLinuxQqMeta,
 } from "./service"
 import type { LinuxQqStore } from "./store"
@@ -95,6 +99,41 @@ export const createLinuxQqApp = (store?: LinuxQqStore) =>
       const body = c.req.valid("json")
       try {
         return c.json(await suggestLinuxQqAiReply(name, body, store), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(linuxQqRoutes.listLinuxQqSessions, async (c) => {
+      const { name } = c.req.valid("param")
+      try {
+        return c.json(await listLinuxQqSessions(name), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(linuxQqRoutes.openLinuxQqChat, async (c) => {
+      const { name } = c.req.valid("param")
+      const body = c.req.valid("json")
+      try {
+        return c.json(await openLinuxQqChat(name, body), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(linuxQqRoutes.syncLinuxQqHistory, async (c) => {
+      const { name } = c.req.valid("param")
+      const body = c.req.valid("json")
+      try {
+        return c.json(await syncLinuxQqHistory(name, body, store), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(linuxQqRoutes.listLinuxQqHistory, async (c) => {
+      const { name } = c.req.valid("param")
+      const query = c.req.valid("query")
+      try {
+        return c.json(await listLinuxQqHistory(name, query, store), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

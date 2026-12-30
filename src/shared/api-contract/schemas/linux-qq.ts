@@ -180,6 +180,85 @@ export const LinuxQqAiSuggestResponseSchema = z.object({
   modelId: z.string(),
 })
 
+export const LinuxQqSessionItemSchema = z.object({
+  name: z.string(),
+  lastTime: z.string(),
+  preview: z.string(),
+})
+
+export const LinuxQqSessionsResponseSchema = z.object({
+  sampledAt: z.number(),
+  stage: LinuxQqStageSchema,
+  activeChat: z.string().nullable(),
+  sessions: z.array(LinuxQqSessionItemSchema),
+})
+
+export const LinuxQqOpenChatBodySchema = z.object({
+  query: z.string().trim().min(1, "请输入联系人或群名称").max(128),
+})
+
+export const LinuxQqOpenChatResponseSchema = z.object({
+  opened: z.boolean(),
+  target: z.string().nullable(),
+  activeChat: z.string().nullable(),
+  candidates: z.array(z.string()),
+})
+
+export const LinuxQqHistorySyncModeSchema = z.enum(["backfill", "incremental"])
+
+export const LinuxQqHistorySyncBodySchema = z.object({
+  mode: LinuxQqHistorySyncModeSchema.default("incremental"),
+  chatName: z.string().trim().max(128).optional(),
+  maxScrolls: z.coerce.number().int().min(0).max(300).default(30),
+})
+
+export const LinuxQqHistoryMessageSchema = z.object({
+  id: z.number().int(),
+  instanceName: z.string(),
+  chatName: z.string(),
+  msgDate: z.string(),
+  msgTime: z.string(),
+  sender: z.string(),
+  content: z.string(),
+  capturedAt: z.number(),
+})
+
+export const LinuxQqHistorySyncStateSchema = z.object({
+  chatName: z.string(),
+  lastSyncAt: z.number(),
+  lastBackfillAt: z.number().nullable(),
+  totalCount: z.number().int(),
+  reachedEnd: z.boolean(),
+})
+
+export const LinuxQqHistorySyncResponseSchema = z.object({
+  chatName: z.string(),
+  mode: LinuxQqHistorySyncModeSchema,
+  inserted: z.number().int(),
+  skipped: z.number().int(),
+  parsed: z.number().int(),
+  total: z.number().int(),
+  scrolls: z.number().int(),
+  reachedEnd: z.boolean(),
+  closedModal: z.boolean(),
+  matchedAnchor: z.boolean(),
+  syncedAt: z.number(),
+})
+
+export const LinuxQqHistoryQuerySchema = z.object({
+  chatName: z.string().trim().max(128).optional(),
+  q: z.string().trim().max(128).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+})
+
+export const LinuxQqHistoryResponseSchema = z.object({
+  chatName: z.string().nullable(),
+  chats: z.array(LinuxQqHistorySyncStateSchema),
+  total: z.number().int(),
+  items: z.array(LinuxQqHistoryMessageSchema),
+})
+
 export type LinuxQqInstance = z.infer<typeof LinuxQqInstanceSchema>
 export type LinuxQqInstancesResponse = z.infer<
   typeof LinuxQqInstancesResponseSchema
@@ -197,4 +276,29 @@ export type LinuxQqOcrResponse = z.infer<typeof LinuxQqOcrResponseSchema>
 export type LinuxQqAiSuggestBody = z.infer<typeof LinuxQqAiSuggestBodySchema>
 export type LinuxQqAiSuggestResponse = z.infer<
   typeof LinuxQqAiSuggestResponseSchema
+>
+export type LinuxQqSessionItem = z.infer<typeof LinuxQqSessionItemSchema>
+export type LinuxQqSessionsResponse = z.infer<
+  typeof LinuxQqSessionsResponseSchema
+>
+export type LinuxQqOpenChatBody = z.infer<typeof LinuxQqOpenChatBodySchema>
+export type LinuxQqOpenChatResponse = z.infer<
+  typeof LinuxQqOpenChatResponseSchema
+>
+export type LinuxQqHistorySyncMode = z.infer<
+  typeof LinuxQqHistorySyncModeSchema
+>
+export type LinuxQqHistorySyncBody = z.infer<
+  typeof LinuxQqHistorySyncBodySchema
+>
+export type LinuxQqHistoryMessage = z.infer<typeof LinuxQqHistoryMessageSchema>
+export type LinuxQqHistorySyncState = z.infer<
+  typeof LinuxQqHistorySyncStateSchema
+>
+export type LinuxQqHistorySyncResponse = z.infer<
+  typeof LinuxQqHistorySyncResponseSchema
+>
+export type LinuxQqHistoryQuery = z.infer<typeof LinuxQqHistoryQuerySchema>
+export type LinuxQqHistoryResponse = z.infer<
+  typeof LinuxQqHistoryResponseSchema
 >
