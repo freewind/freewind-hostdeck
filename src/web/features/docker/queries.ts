@@ -1,3 +1,4 @@
+import type { DockerVmLogFile } from "@shared/api-contract"
 import {
   fetchDockerColimaStatus,
   fetchDockerContainerLogs,
@@ -5,6 +6,8 @@ import {
   fetchDockerImages,
   fetchDockerNetworks,
   fetchDockerOverview,
+  fetchDockerVmLogs,
+  fetchDockerVms,
   fetchDockerVolumes,
 } from "@shared/client-api"
 import { useQuery } from "@tanstack/react-query"
@@ -19,57 +22,92 @@ export const DOCKER_OVERVIEW_INTERVAL_MS = 10_000
 /** 日志默认只取末尾若干行，避免一次拉回整个容器的历史输出。 */
 export const DOCKER_LOG_TAIL_DEFAULT = 200
 
+const profileKey = (profile?: string): string => profile?.trim() || "default"
+
 /** 按域与参数组织查询键：参数必须进 key，避免不同参数共享缓存。 */
 export const dockerKeys = {
-  overview: ["docker", "overview"] as const,
-  colima: ["docker", "colima"] as const,
-  containers: ["docker", "containers"] as const,
+  overview: (profile?: string) =>
+    ["docker", "overview", profileKey(profile)] as const,
+  colima: (profile?: string) =>
+    ["docker", "colima", profileKey(profile)] as const,
+  vms: ["docker", "vms"] as const,
+  vmLogs: (kind: "colima" | "lima", name: string, file: DockerVmLogFile) =>
+    ["docker", "vm-logs", kind, name, file] as const,
+  containers: (profile?: string) =>
+    ["docker", "containers", profileKey(profile)] as const,
   hostContainersAll: ["docker", "host"] as const,
   hostContainers: (hostId: string) =>
     ["docker", "host", hostId, "containers"] as const,
-  images: ["docker", "images"] as const,
-  volumes: ["docker", "volumes"] as const,
-  networks: ["docker", "networks"] as const,
-  logs: (containerId: string, tail: number) =>
-    ["docker", "logs", containerId, tail] as const,
+  images: (profile?: string) =>
+    ["docker", "images", profileKey(profile)] as const,
+  volumes: (profile?: string) =>
+    ["docker", "volumes", profileKey(profile)] as const,
+  networks: (profile?: string) =>
+    ["docker", "networks", profileKey(profile)] as const,
+  logs: (containerId: string, tail: number, profile?: string) =>
+    ["docker", "logs", profileKey(profile), containerId, tail] as const,
 }
 
-export const useDockerOverviewQuery = () =>
+export const useDockerOverviewQuery = (profile?: string) =>
   useQuery({
-    queryKey: dockerKeys.overview,
-    queryFn: fetchDockerOverview,
+    queryKey: dockerKeys.overview(profile),
+    queryFn: () => fetchDockerOverview(profile),
     refetchInterval: afterSettledRefetch(DOCKER_OVERVIEW_INTERVAL_MS),
   })
 
-export const useDockerColimaQuery = () =>
+export const useDockerColimaQuery = (profile?: string) =>
   useQuery({
-    queryKey: dockerKeys.colima,
-    queryFn: fetchDockerColimaStatus,
+    queryKey: dockerKeys.colima(profile),
+    queryFn: () => fetchDockerColimaStatus(profile),
     refetchInterval: afterSettledRefetch(DOCKER_OVERVIEW_INTERVAL_MS),
   })
 
-export const useDockerContainersQuery = () =>
+export const useDockerVmsQuery = () =>
   useQuery({
-    queryKey: dockerKeys.containers,
-    queryFn: () => fetchDockerContainers(),
+    queryKey: dockerKeys.vms,
+    queryFn: fetchDockerVms,
+    refetchInterval: afterSettledRefetch(DOCKER_OVERVIEW_INTERVAL_MS),
   })
 
-export const useDockerImagesQuery = () =>
+export const useDockerVmLogsQuery = (
+  kind: "colima" | "lima" | null,
+  name: string,
+  file: DockerVmLogFile | null
+) =>
   useQuery({
-    queryKey: dockerKeys.images,
-    queryFn: fetchDockerImages,
+    queryKey: dockerKeys.vmLogs(kind ?? "colima", name, file ?? "serial.log"),
+    queryFn: () =>
+      fetchDockerVmLogs({
+        kind: kind ?? "colima",
+        name,
+        file: file ?? "serial.log",
+      }),
+    enabled: kind !== null && name.length > 0 && file !== null,
+    refetchInterval: false,
   })
 
-export const useDockerVolumesQuery = () =>
+export const useDockerContainersQuery = (profile?: string) =>
   useQuery({
-    queryKey: dockerKeys.volumes,
-    queryFn: fetchDockerVolumes,
+    queryKey: dockerKeys.containers(profile),
+    queryFn: () => fetchDockerContainers(undefined, profile),
   })
 
-export const useDockerNetworksQuery = () =>
+export const useDockerImagesQuery = (profile?: string) =>
   useQuery({
-    queryKey: dockerKeys.networks,
-    queryFn: fetchDockerNetworks,
+    queryKey: dockerKeys.images(profile),
+    queryFn: () => fetchDockerImages(profile),
+  })
+
+export const useDockerVolumesQuery = (profile?: string) =>
+  useQuery({
+    queryKey: dockerKeys.volumes(profile),
+    queryFn: () => fetchDockerVolumes(profile),
+  })
+
+export const useDockerNetworksQuery = (profile?: string) =>
+  useQuery({
+    queryKey: dockerKeys.networks(profile),
+    queryFn: () => fetchDockerNetworks(profile),
   })
 
 /**
@@ -78,11 +116,12 @@ export const useDockerNetworksQuery = () =>
  */
 export const useDockerContainerLogsQuery = (
   containerId: string,
-  tail: number = DOCKER_LOG_TAIL_DEFAULT
+  tail: number = DOCKER_LOG_TAIL_DEFAULT,
+  profile?: string
 ) =>
   useQuery({
-    queryKey: dockerKeys.logs(containerId, tail),
-    queryFn: () => fetchDockerContainerLogs({ containerId, tail }),
+    queryKey: dockerKeys.logs(containerId, tail, profile),
+    queryFn: () => fetchDockerContainerLogs({ containerId, tail, profile }),
     enabled: containerId.length > 0,
     refetchInterval: false,
   })

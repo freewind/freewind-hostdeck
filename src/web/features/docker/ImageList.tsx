@@ -147,14 +147,17 @@ const flattenImageTree = (images: DockerImage[]): ImageTreeRow[] => {
 }
 
 export const ImageList = ({
+  profile,
   onSelectContainer,
 }: {
+  profile?: string
   onSelectContainer?: (containerName: string) => void
 }) => {
-  const model = useDockerImages()
+  const model = useDockerImages(profile)
   const isDesktop = useIsDesktop()
   const [createFor, setCreateFor] = useState<DockerImage | null>(null)
   const create = useDockerCreateContainer({
+    profile,
     onSubmitted: (result) => {
       setCreateFor(null)
       if (result?.name) onSelectContainer?.(result.name)

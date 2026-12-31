@@ -11,6 +11,9 @@ import type {
   DockerNetworksResponse,
   DockerOverview,
   DockerUnavailableReason,
+  DockerVmLogsQuery,
+  DockerVmLogsResponse,
+  DockerVmsResponse,
   DockerVolumesResponse,
 } from "@shared/api-contract"
 import {
@@ -18,12 +21,14 @@ import {
   type DockerCli,
   DockerCommandError,
   dockerCli,
+  dockerCliForProfile,
   dockerUnavailableMessage,
   dockerUnavailableReasonOf,
   isBuiltinNetwork,
   isDockerWriteGraceActive,
 } from "./cli"
 import { type DockerMetaStore, getDockerMetaStore } from "./meta-store"
+import { listHostVms, readVmLogTail } from "./vms"
 
 /**
  * service 只需要 cli 的这几个只读能力；测试可以只实现这些方法。
@@ -69,8 +74,10 @@ const unavailableColima = (
 
 /** colima status 単次约 0.7s，给的 TTL 只为挡掉页面轮询带来的重复进程。 */
 const COLIMA_TTL = 5_000
+const VMS_TTL = 5_000
 
-const COLIMA_CACHE_KEY = "docker:colima-status"
+const colimaCacheKey = (profile?: string): string =>
+  profile ? `docker:p:${profile}:colima-status` : "docker:colima-status"
 
 export const createDockerService = (
   cli: DockerServiceCli = dockerCli,
@@ -79,9 +86,21 @@ export const createDockerService = (
   metaStore: Pick<
     DockerMetaStore,
     "listDisplayNames" | "setDisplayName"
-  > = getDockerMetaStore()
+  > = getDockerMetaStore(),
+  options: {
+    resolveCli?: (profile?: string) => DockerServiceCli
+    listVms?: () => Promise<DockerVmsResponse>
+    readVmLogs?: (query: DockerVmLogsQuery) => DockerVmLogsResponse
+  } = {}
 ) => {
-  const readColimaStatus = (): Promise<DockerColimaStatus> => {
+  const resolveCli = (profile?: string): DockerServiceCli => {
+    const normalized = profile?.trim()
+    if (!normalized) return cli
+    if (options.resolveCli) return options.resolveCli(normalized)
+    return cli === dockerCli ? dockerCliForProfile(normalized) : cli
+  }
+
+  const readColimaStatus = (profile?: string): Promise<DockerColimaStatus> => {
     if (process.platform === "linux") {
       return Promise.resolve({
         installed: false,
@@ -96,10 +115,14 @@ export const createDockerService = (
         checkedAt: Date.now(),
       })
     }
+    const targetCli = resolveCli(profile)
+    const normalized = profile?.trim() || undefined
     // 写宽限期内直接读真实状态：Colima 动作也可能在子进程里执行
     return isDockerWriteGraceActive()
-      ? cli.getColimaStatus()
-      : cache(COLIMA_CACHE_KEY, COLIMA_TTL, () => cli.getColimaStatus())
+      ? targetCli.getColimaStatus(normalized)
+      : cache(colimaCacheKey(normalized), COLIMA_TTL, () =>
+          targetCli.getColimaStatus(normalized)
+        )
   }
 
   /**
@@ -146,9 +169,10 @@ export const createDockerService = (
    * Docker 未安装、未运行或无权限时返回 available:false 与具体原因；
    * 其它异常（如命令超时、解析失败）记录日志并向上抛出，不掩盖故障。
    */
-  const getOverview = async (): Promise<DockerOverview> => {
+  const getOverview = async (profile?: string): Promise<DockerOverview> => {
     const checkedAt = Date.now()
-    const colima = await readColimaStatus().catch((error: unknown) => {
+    const targetCli = resolveCli(profile)
+    const colima = await readColimaStatus(profile).catch((error: unknown) => {
       if (
         error instanceof DockerCommandError &&
         (error.kind === "not_installed" || error.kind === "conflict")
@@ -164,12 +188,12 @@ export const createDockerService = (
     try {
       const [info, containers, images, volumes, networks, diskUsage] =
         await Promise.all([
-          cli.getInfo(),
-          cli.listContainers(),
-          cli.listImages(),
-          cli.listVolumes(),
-          cli.listNetworks(),
-          cli.getDiskUsage().catch((error: unknown) => {
+          targetCli.getInfo(),
+          targetCli.listContainers(),
+          targetCli.listImages(),
+          targetCli.listVolumes(),
+          targetCli.listNetworks(),
+          targetCli.getDiskUsage().catch((error: unknown) => {
             logduck.warn(
               `读取 Docker 磁盘占用失败：${error instanceof Error ? error.message : String(error)}`,
               { tag: "docker" }
@@ -230,11 +254,13 @@ export const createDockerService = (
     }
   }
 
-  const listContainers = (): Promise<DockerContainersResponse> =>
+  const listContainers = (
+    profile?: string
+  ): Promise<DockerContainersResponse> =>
     readListOrUnavailable(
       async () => {
         const [rawContainers, displayNames] = await Promise.all([
-          cli.listContainers(),
+          resolveCli(profile).listContainers(),
           Promise.resolve(metaStore.listDisplayNames()),
         ])
         return {
@@ -256,25 +282,25 @@ export const createDockerService = (
   ): DockerContainerDisplayNameResponse =>
     metaStore.setDisplayName(containerName, displayName)
 
-  const listImages = (): Promise<DockerImagesResponse> =>
+  const listImages = (profile?: string): Promise<DockerImagesResponse> =>
     readListOrUnavailable(
-      async () => ({ images: await cli.listImages() }),
+      async () => ({ images: await resolveCli(profile).listImages() }),
       { images: [] },
       "镜像列表"
     )
 
-  const listVolumes = (): Promise<DockerVolumesResponse> =>
+  const listVolumes = (profile?: string): Promise<DockerVolumesResponse> =>
     readListOrUnavailable(
-      async () => ({ volumes: await cli.listVolumes() }),
+      async () => ({ volumes: await resolveCli(profile).listVolumes() }),
       { volumes: [] },
       "卷列表"
     )
 
-  const listNetworks = (): Promise<DockerNetworksResponse> =>
+  const listNetworks = (profile?: string): Promise<DockerNetworksResponse> =>
     readListOrUnavailable(
       async () => ({
         // 内置网络的判定只留在 cli 一处，前端不硬编码 bridge/host/none
-        networks: (await cli.listNetworks()).map((network) => ({
+        networks: (await resolveCli(profile).listNetworks()).map((network) => ({
           ...network,
           builtin: isBuiltinNetwork(network.name),
         })),
@@ -286,29 +312,41 @@ export const createDockerService = (
   const getContainerLogs = (
     query: DockerContainerLogsQuery
   ): Promise<DockerContainerLogsResponse> =>
-    cli.getContainerLogs(query.containerId, {
+    resolveCli(query.profile).getContainerLogs(query.containerId, {
       tail: query.tail,
       since: query.since,
     })
 
-  const getColimaStatus = (): Promise<DockerColimaStatus> => readColimaStatus()
+  const getColimaStatus = (profile?: string): Promise<DockerColimaStatus> =>
+    readColimaStatus(profile)
 
   const setColimaAutoStart = (enabled: boolean): Promise<string> =>
     cli.setColimaAutoStart(enabled)
 
+  const listVms = (): Promise<DockerVmsResponse> => {
+    const loader = options.listVms ?? listHostVms
+    return isDockerWriteGraceActive()
+      ? loader()
+      : cache("docker:vms", VMS_TTL, loader)
+  }
+
+  const readVmLogs = (query: DockerVmLogsQuery): DockerVmLogsResponse =>
+    (options.readVmLogs ?? readVmLogTail)(query)
+
   /** 写操作前的目标核实：读单个容器的真实状态，读不经过列表缓存。 */
   const findContainer = async (
-    containerId: string
+    containerId: string,
+    profile?: string
   ): Promise<DockerContainer | null> => {
-    const container = await cli.inspectContainer(containerId)
+    const container = await resolveCli(profile).inspectContainer(containerId)
     if (!container) return null
     const displayName = metaStore.listDisplayNames().get(container.name) ?? null
     return { ...container, displayName }
   }
 
   /** 本地是否已有该镜像；没有就不要交给 docker run（它会偷偷联网拉取）。 */
-  const imageExists = (image: string): Promise<boolean> =>
-    cli.imageExists(image)
+  const imageExists = (image: string, profile?: string): Promise<boolean> =>
+    resolveCli(profile).imageExists(image)
 
   return {
     getOverview,
@@ -320,6 +358,8 @@ export const createDockerService = (
     getContainerLogs,
     getColimaStatus,
     setColimaAutoStart,
+    listVms,
+    readVmLogs,
     findContainer,
     imageExists,
   }

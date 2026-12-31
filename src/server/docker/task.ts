@@ -6,6 +6,7 @@ import type { ActionResponse, TaskProgress } from "@shared/api-contract"
 import { TASK_KINDS } from "@shared/api-contract"
 import {
   DockerContainerCreateBodySchema,
+  DockerProfileNameSchema,
   DockerRestartPolicySchema,
 } from "@shared/api-contract/schemas/docker"
 import {
@@ -20,6 +21,7 @@ import {
   type DockerCli,
   DockerCommandError,
   dockerCli,
+  dockerCliForProfile,
   isBuiltinNetwork,
 } from "./cli"
 import { type DockerMetaStore, getDockerMetaStore } from "./meta-store"
@@ -51,12 +53,14 @@ export const DockerActionPayloadSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("containerStart"),
+      profile: DockerProfileNameSchema.optional(),
       containerId: identifier(128),
     })
     .strict(),
   z
     .object({
       action: z.literal("containerStop"),
+      profile: DockerProfileNameSchema.optional(),
       containerId: identifier(128),
       force: z.boolean().optional(),
     })
@@ -64,6 +68,7 @@ export const DockerActionPayloadSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("containerRestart"),
+      profile: DockerProfileNameSchema.optional(),
       containerId: identifier(128),
       force: z.boolean().optional(),
     })
@@ -71,12 +76,14 @@ export const DockerActionPayloadSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("containerKill"),
+      profile: DockerProfileNameSchema.optional(),
       containerId: identifier(128),
     })
     .strict(),
   z
     .object({
       action: z.literal("containerRemove"),
+      profile: DockerProfileNameSchema.optional(),
       containerId: identifier(128),
       force: z.boolean().optional(),
     })
@@ -84,12 +91,14 @@ export const DockerActionPayloadSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("containerCreate"),
+      profile: DockerProfileNameSchema.optional(),
       container: DockerContainerCreateBodySchema,
     })
     .strict(),
   z
     .object({
       action: z.literal("containerUpdateRestartPolicy"),
+      profile: DockerProfileNameSchema.optional(),
       containerId: identifier(128),
       restartPolicy: DockerRestartPolicySchema,
     })
@@ -97,16 +106,24 @@ export const DockerActionPayloadSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("containerCommit"),
+      profile: DockerProfileNameSchema.optional(),
       containerId: identifier(128),
       image: imageReference,
       comment: z.string().max(500).optional(),
       pause: z.boolean().optional(),
     })
     .strict(),
-  z.object({ action: z.literal("imagePull"), image: imageReference }).strict(),
+  z
+    .object({
+      action: z.literal("imagePull"),
+      profile: DockerProfileNameSchema.optional(),
+      image: imageReference,
+    })
+    .strict(),
   z
     .object({
       action: z.literal("imageTag"),
+      profile: DockerProfileNameSchema.optional(),
       source: imageReference,
       target: imageReference,
       removeSource: z.boolean().optional(),
@@ -115,6 +132,7 @@ export const DockerActionPayloadSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("imageRemove"),
+      profile: DockerProfileNameSchema.optional(),
       imageId: imageReference,
       force: z.boolean().optional(),
     })
@@ -122,12 +140,14 @@ export const DockerActionPayloadSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("volumeRemove"),
+      profile: DockerProfileNameSchema.optional(),
       name: identifier(255),
     })
     .strict(),
   z
     .object({
       action: z.literal("networkRemove"),
+      profile: DockerProfileNameSchema.optional(),
       networkId: identifier(128),
     })
     .strict(),
@@ -685,7 +705,7 @@ export const runDockerActionTask = async (options: {
   // 校验失败绝不发命令：这里直接抛，调用方按失败任务处理。
   if (!parsed.success) throw new Error("Docker 动作载荷非法")
   const payload = parsed.data
-  const cli = options.cli ?? dockerCli
+  const cli = options.cli ?? dockerCliForProfile(payload.profile) ?? dockerCli
   options.report({
     done: 0,
     total: 1,

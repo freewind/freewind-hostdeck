@@ -11,6 +11,7 @@ import {
   DockerCommandError,
   dockerUnavailableMessage,
   mergeContainers,
+  parseColimaStatus,
   parseContainerSizes,
   parseContainerStats,
   parseImageLayers,
@@ -967,5 +968,57 @@ describe("Docker 可用性与错误语义", () => {
     )
     const timeoutRes = await timeoutApp.request("/api/docker/containers")
     expect(timeoutRes.status).toBe(500)
+  })
+
+  it("parseColimaStatus 解析 colima status --json 输出并识别冲突错误", () => {
+    expect(
+      parseColimaStatus(
+        JSON.stringify({
+          display_name: "colima [profile=blood]",
+          driver: "QEMU",
+          arch: "x86_64",
+          runtime: "docker",
+          cpu: 8,
+          memory: 17179869184,
+          disk: 21474836480,
+        })
+      )
+    ).toEqual({
+      running: true,
+      runtime: "docker",
+      arch: "x86_64",
+      cpus: 8,
+      memoryBytes: 17179869184,
+      diskBytes: 21474836480,
+    })
+
+    expect(parseColimaStatus("")).toEqual({
+      running: false,
+      runtime: null,
+      arch: null,
+      cpus: null,
+      memoryBytes: null,
+      diskBytes: null,
+    })
+
+    expect(
+      toCommandError(
+        "colima",
+        Object.assign(new Error("fail"), {
+          stderr: "FATA[0000] colima [profile=blood] is already running",
+        }),
+        5000
+      ).kind
+    ).toBe("conflict")
+
+    expect(
+      toCommandError(
+        "colima",
+        Object.assign(new Error("fail"), {
+          stderr: "FATA[0000] colima [profile=blood] is not running",
+        }),
+        5000
+      ).kind
+    ).toBe("conflict")
   })
 })

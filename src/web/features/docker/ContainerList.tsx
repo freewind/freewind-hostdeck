@@ -90,12 +90,14 @@ const isHighlightedContainer = (
 }
 
 export const ContainerList = ({
+  profile,
   highlightTarget,
 }: {
+  profile?: string
   highlightTarget?: string
 }) => {
-  const model = useDockerContainers()
-  const imagesQuery = useDockerImagesQuery()
+  const model = useDockerContainers({ profile })
+  const imagesQuery = useDockerImagesQuery(profile)
   const isDesktop = useIsDesktop()
   const [logsFor, setLogsFor] = useState<DockerContainer | null>(null)
   const [commitFor, setCommitFor] = useState<DockerContainer | null>(null)
@@ -103,9 +105,11 @@ export const ContainerList = ({
   const highlightedRef = useRef<HTMLElement | null>(null)
   const lastScrolledTargetRef = useRef<string | null>(null)
   const create = useDockerCreateContainer({
+    profile,
     onSubmitted: () => setCreateOpen(false),
   })
   const commit = useDockerCommitContainer({
+    profile,
     onSubmitted: () => setCommitFor(null),
   })
   const submission = useDialogSubmit(
@@ -271,6 +275,7 @@ export const ContainerList = ({
 
       <ContainerLogsSheet
         container={logsFor}
+        profile={profile}
         onClose={() => setLogsFor(null)}
       />
 

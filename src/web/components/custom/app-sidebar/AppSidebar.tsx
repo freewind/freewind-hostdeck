@@ -505,9 +505,9 @@ export const SIDEBAR_FEATURES: readonly FeatureItem[] = [
   },
   {
     key: "docker",
-    label: "Docker",
+    label: "虚拟机",
     icon: Container,
-    keywords: ["docker", "colima", "container"],
+    keywords: ["vm", "虚拟机", "qemu", "lima", "colima", "docker", "container"],
   },
   {
     key: "android",

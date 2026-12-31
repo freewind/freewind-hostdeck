@@ -21,6 +21,9 @@ import type {
   DockerNetworkDeleteBody,
   DockerNetworksResponse,
   DockerOverview,
+  DockerVmLogsQuery,
+  DockerVmLogsResponse,
+  DockerVmsResponse,
   DockerVolumeDeleteBody,
   DockerVolumesResponse,
 } from "@shared/api-contract"
@@ -46,14 +49,23 @@ const getDockerApi = (hostId?: string) => {
 
 // ---- 只读查询：数据只从后端读取，前端不缓存到本地 store ----
 
-export const fetchDockerOverview = async (): Promise<DockerOverview> =>
-  unwrapResponse<DockerOverview>(await dockerApi.api.docker.overview.$get())
+const profileQuery = (profile?: string) => (profile ? { profile } : {})
+
+export const fetchDockerOverview = async (
+  profile?: string
+): Promise<DockerOverview> =>
+  unwrapResponse<DockerOverview>(
+    await dockerApi.api.docker.overview.$get({ query: profileQuery(profile) })
+  )
 
 export const fetchDockerContainers = async (
-  hostId?: string
+  hostId?: string,
+  profile?: string
 ): Promise<DockerContainersResponse> =>
   unwrapResponse<DockerContainersResponse>(
-    await getDockerApi(hostId).api.docker.containers.$get()
+    await getDockerApi(hostId).api.docker.containers.$get({
+      query: profileQuery(profile),
+    })
   )
 
 /** 日志只按需读取：调用方决定 tail 与是否重新拉取。 */
@@ -64,21 +76,43 @@ export const fetchDockerContainerLogs = async (
     await dockerApi.api.docker.containers.logs.$get({ query })
   )
 
-export const fetchDockerImages = async (): Promise<DockerImagesResponse> =>
-  unwrapResponse<DockerImagesResponse>(await dockerApi.api.docker.images.$get())
+export const fetchDockerImages = async (
+  profile?: string
+): Promise<DockerImagesResponse> =>
+  unwrapResponse<DockerImagesResponse>(
+    await dockerApi.api.docker.images.$get({ query: profileQuery(profile) })
+  )
 
-export const fetchDockerVolumes = async (): Promise<DockerVolumesResponse> =>
+export const fetchDockerVolumes = async (
+  profile?: string
+): Promise<DockerVolumesResponse> =>
   unwrapResponse<DockerVolumesResponse>(
-    await dockerApi.api.docker.volumes.$get()
+    await dockerApi.api.docker.volumes.$get({ query: profileQuery(profile) })
   )
 
-export const fetchDockerNetworks = async (): Promise<DockerNetworksResponse> =>
+export const fetchDockerNetworks = async (
+  profile?: string
+): Promise<DockerNetworksResponse> =>
   unwrapResponse<DockerNetworksResponse>(
-    await dockerApi.api.docker.networks.$get()
+    await dockerApi.api.docker.networks.$get({ query: profileQuery(profile) })
   )
 
-export const fetchDockerColimaStatus = async (): Promise<DockerColimaStatus> =>
-  unwrapResponse<DockerColimaStatus>(await dockerApi.api.docker.colima.$get())
+export const fetchDockerColimaStatus = async (
+  profile?: string
+): Promise<DockerColimaStatus> =>
+  unwrapResponse<DockerColimaStatus>(
+    await dockerApi.api.docker.colima.$get({ query: profileQuery(profile) })
+  )
+
+export const fetchDockerVms = async (): Promise<DockerVmsResponse> =>
+  unwrapResponse<DockerVmsResponse>(await dockerApi.api.docker.vms.$get())
+
+export const fetchDockerVmLogs = async (
+  query: DockerVmLogsQuery
+): Promise<DockerVmLogsResponse> =>
+  unwrapResponse<DockerVmLogsResponse>(
+    await dockerApi.api.docker.vms.logs.$get({ query })
+  )
 
 /**
  * 容器动作都由请求标识驱动：服务端据此复用任务，重发不会变成第二次执行。

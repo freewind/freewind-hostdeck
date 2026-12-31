@@ -39,11 +39,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import type { ContainerAction, DangerAction } from "@web/features/docker/labels"
 import {
   dockerKeys,
-  useDockerColimaQuery,
   useDockerContainersQuery,
   useDockerImagesQuery,
   useDockerNetworksQuery,
   useDockerOverviewQuery,
+  useDockerVmsQuery,
   useDockerVolumesQuery,
 } from "@web/features/docker/queries"
 import { registerTaskCompletion } from "@web/features/tasks/completion"
@@ -73,13 +73,9 @@ export type DockerPageModel = {
   refresh: () => void
 }
 
-/**
- * 概览页的数据编排。
- * 动作（容器/镜像/卷/网络/Colima 的写操作）在后续任务接入，
- * 这里只负责读取与状态表达。
- */
-export const useDocker = (): DockerPageModel => {
-  const query = useDockerOverviewQuery()
+/** 概览页的数据编排（绑定当前选中的 Colima profile）。 */
+export const useDocker = (profile?: string): DockerPageModel => {
+  const query = useDockerOverviewQuery(profile)
   const overview = query.data ?? null
 
   return {
@@ -96,7 +92,7 @@ export const useDocker = (): DockerPageModel => {
 }
 
 /**
- * Docker 写操作可能改变任何一类资源（容器/镜像/卷/网络）与概览计数，
+ * Docker 写操作可能改变任何一类资源（容器/镜像/卷/网络/虚拟机）与概览计数，
  * 因此统一失效整个 docker 前缀的只读查询；日志键也在前缀内，随页面挂载情况刷新。
  *
  * registerTaskCompletion 是同一 kind 覆盖注册：只能有一处注册，避免后注册的覆盖前者。
@@ -123,15 +119,9 @@ export type ImageActionInput = {
   force?: boolean
 }
 
-/**
- * 镜像列表与拉取/删除编排。
- *
- * - 拉取只提交任务：进度由任务中心呈现，这里不伪造百分比。
- * - 删除被引用时后端返回 409，错误留在页面上持续展示，不靠 toast 一闪而过。
- */
-export const useDockerImages = () => {
+export const useDockerImages = (profile?: string) => {
   const queryClient = useQueryClient()
-  const query = useDockerImagesQuery()
+  const query = useDockerImagesQuery(profile)
   const refresh = useDockerCacheRefresh()
   const [pendingRemove, setPendingRemove] = useState<DockerImage | null>(null)
   const [pendingRename, setPendingRename] = useState<DockerImage | null>(null)
@@ -147,19 +137,18 @@ export const useDockerImages = () => {
       try {
         return payload.action === "remove"
           ? await removeDockerImage(requestId, {
+              profile,
               imageId: payload.image,
               force: payload.force,
             })
-          : await pullDockerImage(requestId, { image: payload.image })
+          : await pullDockerImage(requestId, { profile, image: payload.image })
       } catch (error) {
-        // 失败原因（例如被容器引用）要留在页面上，不能只提示一下就消失
         setFailure(describeError(error))
         throw error
       }
     },
     onCompleted: (result) => {
       refresh()
-      // 成功提示只在编排处触发一次
       toast.success(result.message)
     },
   })
@@ -170,7 +159,7 @@ export const useDockerImages = () => {
     run: async (requestId, payload) => {
       setRenameFailure(null)
       try {
-        return await tagDockerImage(requestId, payload)
+        return await tagDockerImage(requestId, { ...payload, profile })
       } catch (error) {
         setRenameFailure(describeError(error))
         throw error
@@ -195,7 +184,6 @@ export const useDockerImages = () => {
     error: query.isError ? describeError(query.error) : null,
     action,
     renameAction,
-    /** 上一次动作的失败原因：在页面上持续展示 */
     failure,
     renameFailure,
     clearFailure: (): void => setFailure(null),
@@ -227,17 +215,18 @@ export const useDockerImages = () => {
       setPullOpen(false)
     },
     refreshImages: (): void => {
-      void queryClient.invalidateQueries({ queryKey: dockerKeys.images })
+      void queryClient.invalidateQueries({
+        queryKey: dockerKeys.images(profile),
+      })
     },
   }
 }
 
-/**
- * 新建容器的编排：成功（201）后刷新列表与概览并提示一次；
- * 受理（202）只关闭表单，进度由任务中心呈现；失败文案（如 409）留在表单里持续展示。
- */
 export const useDockerCreateContainer = (
-  options: { onSubmitted?: (result?: DockerContainerCreated) => void } = {}
+  options: {
+    profile?: string
+    onSubmitted?: (result?: DockerContainerCreated) => void
+  } = {}
 ) => {
   const refresh = useDockerCacheRefresh()
   const [failure, setFailure] = useState<string | null>(null)
@@ -251,9 +240,11 @@ export const useDockerCreateContainer = (
     run: async (requestId, body) => {
       setFailure(null)
       try {
-        return await createDockerContainer(requestId, body)
+        return await createDockerContainer(requestId, {
+          ...body,
+          profile: options.profile,
+        })
       } catch (error) {
-        // 本地没有镜像、名称被占用这类 409 要留在表单里，不能只提示一下就消失
         setFailure(describeError(error))
         throw error
       }
@@ -276,9 +267,8 @@ export const useDockerCreateContainer = (
   }
 }
 
-/** 将容器提交为本地镜像（docker commit）：完成与受理都刷新 Docker 缓存。 */
 export const useDockerCommitContainer = (
-  options: { onSubmitted?: () => void } = {}
+  options: { profile?: string; onSubmitted?: () => void } = {}
 ) => {
   const refresh = useDockerCacheRefresh()
   const [failure, setFailure] = useState<string | null>(null)
@@ -289,7 +279,10 @@ export const useDockerCommitContainer = (
     run: async (requestId, body) => {
       setFailure(null)
       try {
-        return await commitDockerContainer(requestId, body)
+        return await commitDockerContainer(requestId, {
+          ...body,
+          profile: options.profile,
+        })
       } catch (error) {
         setFailure(describeError(error))
         throw error
@@ -316,12 +309,8 @@ export const useDockerCommitContainer = (
 export type VolumeActionInput = { name: string }
 export type NetworkActionInput = { networkId: string }
 
-/**
- * 卷列表与删除编排：被容器使用的卷由界面禁用删除按钮，
- * 后端 409 仍是兜底（前端禁用不是安全边界），失败文案留在页面上持续展示。
- */
-export const useDockerVolumes = () => {
-  const query = useDockerVolumesQuery()
+export const useDockerVolumes = (profile?: string) => {
+  const query = useDockerVolumesQuery(profile)
   const refresh = useDockerCacheRefresh()
   const [pendingRemove, setPendingRemove] = useState<DockerVolume | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -332,7 +321,10 @@ export const useDockerVolumes = () => {
     run: async (requestId, payload) => {
       setFailure(null)
       try {
-        return await removeDockerVolume(requestId, { name: payload.name })
+        return await removeDockerVolume(requestId, {
+          profile,
+          name: payload.name,
+        })
       } catch (error) {
         setFailure(describeError(error))
         throw error
@@ -364,9 +356,8 @@ export const useDockerVolumes = () => {
   }
 }
 
-/** 网络列表与删除编排；内置网络由界面上直接禁用（后端也会拒绝）。 */
-export const useDockerNetworks = () => {
-  const query = useDockerNetworksQuery()
+export const useDockerNetworks = (profile?: string) => {
+  const query = useDockerNetworksQuery(profile)
   const refresh = useDockerCacheRefresh()
   const [pendingRemove, setPendingRemove] = useState<DockerNetwork | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -378,6 +369,7 @@ export const useDockerNetworks = () => {
       setFailure(null)
       try {
         return await removeDockerNetwork(requestId, {
+          profile,
           networkId: payload.networkId,
         })
       } catch (error) {
@@ -411,22 +403,15 @@ export const useDockerNetworks = () => {
   }
 }
 
-export type ColimaActionInput = { action: "start" | "stop" | "restart" }
+export type ColimaActionInput = {
+  action: "start" | "stop" | "restart"
+  profile?: string
+}
 
-/**
- * Colima 控制编排。
- *
- * - 状态单独查询，卡片显示的是 colima status 的真实结果；
- * - 停止/重启由界面先二次确认（会停掉正在运行的容器），这里只负责提交与结果处理；
- * - 409（已在运行 / 未在运行）文案留在卡片里持续展示；受理只提示看任务中心，
- *   不自己造进度条或百分比。
- */
-export const useDockerColima = () => {
-  const query = useDockerColimaQuery()
+/** 虚拟机列表与多 profile Colima 控制编排。 */
+export const useDockerVms = () => {
+  const query = useDockerVmsQuery()
   const refresh = useDockerCacheRefresh()
-  const [pending, setPending] = useState<ColimaActionInput["action"] | null>(
-    null
-  )
   const [failure, setFailure] = useState<string | null>(null)
 
   const autoStartMutation = useMutation({
@@ -443,11 +428,14 @@ export const useDockerColima = () => {
 
   const action = useTaskAction<ActionResponse, ColimaActionInput>({
     kind: TASK_KINDS.dockerColimaAction,
-    target: () => dockerColimaTaskTarget(),
+    target: (payload) => dockerColimaTaskTarget(payload.profile),
     run: async (requestId, payload) => {
       setFailure(null)
       try {
-        return await actOnDockerColima(requestId, { action: payload.action })
+        return await actOnDockerColima(requestId, {
+          action: payload.action,
+          profile: payload.profile,
+        })
       } catch (error) {
         setFailure(describeError(error))
         throw error
@@ -458,14 +446,15 @@ export const useDockerColima = () => {
       toast.success(result.message)
     },
     onAccepted: () => {
-      // 受理不是成功：只刷新状态，进度由任务中心呈现
       refresh()
     },
   })
 
   return {
-    colima: query.data ?? null,
-    statusError: query.isError ? describeError(query.error) : null,
+    data: query.data ?? null,
+    vms: query.data?.vms ?? [],
+    isLoading: query.isPending,
+    error: query.isError ? describeError(query.error) : null,
     action,
     autoStartBusy: autoStartMutation.isPending,
     setAutoStart: (enabled: boolean): void => {
@@ -474,16 +463,6 @@ export const useDockerColima = () => {
     },
     failure,
     clearFailure: (): void => setFailure(null),
-    /** 待确认的停止 / 重启 */
-    pending,
-    requestAction: (next: ColimaActionInput["action"]): void => {
-      setFailure(null)
-      setPending(next)
-    },
-    cancelAction: (): void => {
-      setFailure(null)
-      setPending(null)
-    },
   }
 }
 
@@ -494,22 +473,16 @@ export type ContainerActionInput = {
   force?: boolean
 }
 
-/**
- * 容器列表与动作编排。
- *
- * 动作全部复用 use-task-action：请求标识由它生成，受理与结果未知的语义也在那里，
- * 这里只负责把载荷映射到 client-api 的具名调用，并在完成时失效 Docker 缓存。
- */
 export const useDockerContainers = (
-  options: { onRestartPolicySubmitted?: () => void } = {}
+  options: { profile?: string; onRestartPolicySubmitted?: () => void } = {}
 ) => {
-  const query = useDockerContainersQuery()
+  const profile = options.profile
+  const query = useDockerContainersQuery(profile)
   const [pendingDanger, setPendingDanger] = useState<{
     container: DockerContainer
     action: DangerAction
   } | null>(null)
 
-  // 动作改了真实状态：Docker 域的只读数据全部重新读取
   const refresh = useDockerCacheRefresh()
   const [policyFailure, setPolicyFailure] = useState<string | null>(null)
 
@@ -519,17 +492,18 @@ export const useDockerContainers = (
     run: (requestId, payload) =>
       payload.action === "remove"
         ? removeDockerContainer(requestId, {
+            profile,
             containerId: payload.containerId,
             force: payload.force,
           })
         : actOnDockerContainer(requestId, {
+            profile,
             containerId: payload.containerId,
             action: payload.action,
             force: payload.force,
           }),
     onCompleted: (result) => {
       refresh()
-      // 成功提示只在这里触发一次（受理与结果未知不提示成功）
       toast.success(result.message)
     },
   })
@@ -543,7 +517,10 @@ export const useDockerContainers = (
     run: async (requestId, payload) => {
       setPolicyFailure(null)
       try {
-        return await updateDockerContainerRestartPolicy(requestId, payload)
+        return await updateDockerContainerRestartPolicy(requestId, {
+          profile,
+          ...payload,
+        })
       } catch (error) {
         setPolicyFailure(describeError(error))
         throw error
@@ -571,7 +548,6 @@ export const useDockerContainers = (
     restartPolicyAction,
     policyFailure,
     clearPolicyFailure: (): void => setPolicyFailure(null),
-    /** 待二次确认的危险动作（删除 / 立即终止）：确认前不发任何请求 */
     pendingDanger,
     requestDanger: (container: DockerContainer, danger: DangerAction): void =>
       setPendingDanger({ container, action: danger }),

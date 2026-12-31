@@ -86,7 +86,7 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
   urlcap: "URL 捕获",
   "system-services": "系统服务",
   schedules: "定时任务",
-  docker: "Docker",
+  docker: "虚拟机",
   android: "Android 设备",
   ios: "iOS 设备",
   database: "数据库",

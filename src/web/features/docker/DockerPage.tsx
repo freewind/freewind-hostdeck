@@ -6,6 +6,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@freewind-ui/primitives/alert"
+import { Button } from "@freewind-ui/primitives/button"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type {
@@ -13,24 +14,25 @@ import type {
   DockerOverview,
 } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { AiAssistantButton } from "@web/features/ai-assistant/AiAssistantButton"
 import { buildAiAssistantContext } from "@web/features/ai-assistant/context"
-import { ColimaCard } from "@web/features/docker/ColimaCard"
 import { ContainerList } from "@web/features/docker/ContainerList"
 import { ImageList } from "@web/features/docker/ImageList"
 import { NetworkList } from "@web/features/docker/NetworkList"
-import { dockerKeys } from "@web/features/docker/queries"
+import { dockerKeys, useDockerVmsQuery } from "@web/features/docker/queries"
 import { useDocker } from "@web/features/docker/useDocker"
 import {
   DOCKER_TABS,
   type DockerTab,
+  useDockerProfile,
   useDockerTab,
 } from "@web/features/docker/useDockerTab"
+import { VmSection } from "@web/features/docker/VmSection"
 import { VolumeList } from "@web/features/docker/VolumeList"
 import { AlertTriangle, Container } from "lucide-react"
 
-/** 概览一屏：Colima 状态与容器/镜像/卷/网络的真实计数。 */
+/** 虚拟机页：首屏统一查看与管理 Colima / Lima / QEMU 虚拟机，并联动查看所选 profile 的 Docker 资源。 */
 export const DockerPage = ({
   highlightContainer,
   onOpenContainer,
@@ -38,26 +40,47 @@ export const DockerPage = ({
   highlightContainer?: string
   onOpenContainer?: (containerName: string) => void
 }) => {
-  const model = useDocker()
+  const queryClient = useQueryClient()
   const { tab, selectTab } = useDockerTab()
+  const { profile: urlProfile, selectProfile } = useDockerProfile()
+  const vmsQuery = useDockerVmsQuery()
+
+  const colimaDockerProfiles = (vmsQuery.data?.vms ?? []).filter(
+    (vm) => vm.kind === "colima" && vm.runtime === "docker" && vm.profile
+  )
+  // URL 未显式指定 profile 且默认 profile 未运行时，自动切换到运行中的 Colima profile
+  const defaultVm = colimaDockerProfiles.find((vm) => vm.profile === "default")
+  const firstRunning = colimaDockerProfiles.find(
+    (vm) => vm.status === "running"
+  )
+  const effectiveProfile =
+    urlProfile ??
+    (defaultVm?.status !== "running" &&
+    firstRunning?.profile &&
+    firstRunning.profile !== "default"
+      ? firstRunning.profile
+      : undefined)
+
+  const model = useDocker(effectiveProfile)
   const overview = model.overview
 
-  // 读容器列表的缓存而不发请求：没打开过容器标签时就不要为了上下文多发一次
-  // 接口；拿不到就如实写「未加载」，不拿来饰数据凑数。
   const cachedContainers = useQuery<DockerContainersResponse>({
-    queryKey: dockerKeys.containers,
+    queryKey: dockerKeys.containers(effectiveProfile),
     enabled: false,
   })
   const containers = cachedContainers.data?.containers ?? []
-  // 区分「没读过」与「读过但没有容器」：两者不能用同一句话。
   const containersLoaded = cachedContainers.isSuccess
 
-  // 只整理页面上已经显示出来的计数与缓存里的容器条目。
+  const runningVmCount = (vmsQuery.data?.vms ?? []).filter(
+    (vm) => vm.status === "running"
+  ).length
+
   const assistantContext = buildAiAssistantContext({
-    feature: "Docker",
+    feature: "虚拟机",
     subject: [
+      effectiveProfile ? `profile ${effectiveProfile}` : "默认环境",
       overview ? `docker ${overview.version ?? "版本未知"}` : null,
-      overview?.colima.running ? "Colima 运行中" : null,
+      runningVmCount > 0 ? `${runningVmCount} 台虚拟机运行中` : null,
       `当前分区 ${tab}`,
     ]
       .filter(Boolean)
@@ -67,6 +90,7 @@ export const DockerPage = ({
     errorMessage: model.error,
     summary: overview
       ? [
+          `虚拟机总数：${vmsQuery.data?.vms.length ?? 0} · 运行中：${runningVmCount}`,
           `Docker 可用：${overview.available ? "是" : "否"}`,
           overview.unavailableMessage
             ? `不可用原因：${overview.unavailableMessage}`
@@ -95,26 +119,29 @@ export const DockerPage = ({
     ],
   })
 
-  /** 顶部只放一句话的可用状态；详细计数在「概览」标签里。 */
   const availability = model.isLoading
-    ? "正在读取 Docker 概览"
+    ? "正在读取虚拟机与 Docker 概览"
     : overview === null
       ? "没有读到 Docker 概览数据"
       : [
+          vmsQuery.data
+            ? `${vmsQuery.data.vms.length} 台虚拟机（${runningVmCount} 运行中）`
+            : null,
           overview.available
-            ? "Docker 可用"
+            ? `Docker 可用（${effectiveProfile ?? "default"}）`
             : overview.unavailableReason === "not_installed"
               ? "未安装 Docker"
               : overview.unavailableReason === "permission_denied"
                 ? "无 Docker 权限"
-                : "Docker 未运行",
-          overview.colima.installed
-            ? `Colima ${overview.colima.running ? "运行中" : "未运行"}`
-            : null,
+                : `Docker 未运行（${effectiveProfile ?? "default"}）`,
           model.sampledAt ? `数据时间 ${model.sampledAt}` : null,
         ]
           .filter(Boolean)
           .join(" · ")
+
+  const refreshAll = () => {
+    void queryClient.invalidateQueries({ queryKey: ["docker"] })
+  }
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -122,23 +149,45 @@ export const DockerPage = ({
         <div className="flex flex-wrap items-center gap-2">
           <Container className="size-4 shrink-0" />
           <div className="min-w-0">
-            <PageHeader title="Docker" loading={model.isLoading} />
+            <PageHeader title="虚拟机" loading={model.isLoading} />
             <p className="truncate text-xs text-muted-foreground">
               {availability}
             </p>
           </div>
-          {/* 手机上也够大的触控目标，图标与文字都在按钮里 */}
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <AiAssistantButton context={assistantContext} />
             <RefreshButton
               className="shrink-0 px-3"
-              onRefresh={model.refresh}
-              loading={model.isRefreshing}
+              onRefresh={refreshAll}
+              loading={model.isRefreshing || vmsQuery.isFetching}
               disabled={model.isRefreshing}
             />
           </div>
         </div>
-        <DockerTabNav tab={tab} selectTab={selectTab} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <DockerTabNav tab={tab} selectTab={selectTab} />
+          {colimaDockerProfiles.length > 1 ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground">Docker 环境：</span>
+              {colimaDockerProfiles.map((vm) => {
+                const name = vm.profile ?? "default"
+                const selected = (effectiveProfile ?? "default") === name
+                return (
+                  <Button
+                    key={vm.id}
+                    size="sm"
+                    variant={selected ? "default" : "outline"}
+                    onClick={() =>
+                      selectProfile(name === "default" ? undefined : name)
+                    }
+                  >
+                    {`${name}${vm.status === "running" ? " · 运行中" : ""}`}
+                  </Button>
+                )
+              })}
+            </div>
+          ) : null}
+        </div>
       </header>
 
       {model.error ? (
@@ -151,41 +200,64 @@ export const DockerPage = ({
         </Alert>
       ) : null}
 
-      {/* 每个标签只有一个主体滚动区，滚动不再把整页内容往下推 */}
       <div className="min-h-0 min-w-0 flex-1 overflow-auto p-3 md:p-4">
         {tab === "overview" ? (
-          model.isLoading ? (
-            <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <p className="text-sm text-muted-foreground sm:col-span-2 xl:col-span-3">
-                正在读取 Docker 概览…
+          <div className="flex min-w-0 flex-col gap-5">
+            <VmSection
+              activeProfile={effectiveProfile}
+              activeRunningContainers={overview?.containers.running ?? 0}
+              onSelectProfile={selectProfile}
+            />
+            {model.isLoading ? (
+              <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <p className="text-sm text-muted-foreground sm:col-span-2 xl:col-span-4">
+                  正在读取 Docker 概览…
+                </p>
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-24 w-full" />
+              </div>
+            ) : overview ? (
+              <DockerOverviewCards
+                overview={overview}
+                profileLabel={effectiveProfile ?? "default"}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                没有读到 Docker 概览数据，请点「刷新」重试。
               </p>
-              <Skeleton className="h-28 w-full" />
-              <Skeleton className="h-28 w-full" />
-              <Skeleton className="h-28 w-full" />
-            </div>
-          ) : overview ? (
-            <DockerOverviewCards overview={overview} />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              没有读到 Docker 概览数据，请点「刷新」重试。
-            </p>
-          )
+            )}
+          </div>
         ) : null}
         {tab === "containers" ? (
-          <ContainerList highlightTarget={highlightContainer} />
+          <ContainerList
+            profile={effectiveProfile}
+            highlightTarget={highlightContainer}
+          />
         ) : null}
         {tab === "images" ? (
-          <ImageList onSelectContainer={onOpenContainer} />
+          <ImageList
+            profile={effectiveProfile}
+            onSelectContainer={onOpenContainer}
+          />
         ) : null}
-        {tab === "volumes" ? <VolumeList /> : null}
-        {tab === "networks" ? <NetworkList /> : null}
+        {tab === "volumes" ? <VolumeList profile={effectiveProfile} /> : null}
+        {tab === "networks" ? <NetworkList profile={effectiveProfile} /> : null}
       </div>
     </div>
   )
 }
 
-const DockerOverviewCards = ({ overview }: { overview: DockerOverview }) => (
-  <div className="flex min-w-0 flex-col gap-3">
+const DockerOverviewCards = ({
+  overview,
+  profileLabel,
+}: {
+  overview: DockerOverview
+  profileLabel: string
+}) => (
+  <section className="flex min-w-0 flex-col gap-3">
+    <h2 className="text-sm font-medium">Docker 资源概览（{profileLabel}）</h2>
     {overview.available ? null : (
       <Alert role="status">
         <AlertTriangle aria-hidden="true" />
@@ -194,18 +266,14 @@ const DockerOverviewCards = ({ overview }: { overview: DockerOverview }) => (
             ? "未安装 Docker"
             : overview.unavailableReason === "permission_denied"
               ? "没有访问 Docker 的权限"
-              : "Docker 当前不可用"}
+              : "当前 Docker 环境不可用"}
         </AlertTitle>
         <AlertDescription>
-          {overview.unavailableMessage ?? "请确认 Docker 服务已安装并启动。"}
+          {overview.unavailableMessage ?? "请确认对应的虚拟机已启动。"}
         </AlertDescription>
       </Alert>
     )}
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      <ColimaCard
-        colima={overview.colima}
-        runningContainers={overview.containers.running}
-      />
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard
         title="容器"
         value={overview.containers.total}
@@ -259,14 +327,9 @@ const DockerOverviewCards = ({ overview }: { overview: DockerOverview }) => (
         )}
       </StatCard>
     </div>
-  </div>
+  </section>
 )
 
-/**
- * 分区导航。
- * 分区状态放 URL（?tab=images），刷新、分享与浏览器返回都能恢复；
- * 手机与桌面共用同一套分区，只由各列表自己决定卡片还是表格。
- */
 const DockerTabNav = (props: {
   tab: DockerTab
   selectTab: (tab: DockerTab) => void

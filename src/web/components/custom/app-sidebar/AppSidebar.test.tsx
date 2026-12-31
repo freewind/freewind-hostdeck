@@ -138,11 +138,11 @@ describe("AppSidebar", () => {
       </SidebarProvider>
     )
 
-    // Android 平台仅展示公共/Android 支持项，不展示仅主机可用的 Docker、媒体库、Pi Agent
+    // Android 平台仅展示公共/Android 支持项，不展示仅主机可用的虚拟机、媒体库、Pi Agent
     expect(screen.getByText("文件管理")).toBeTruthy()
     expect(screen.getByText("概览")).toBeTruthy()
     expect(screen.getByText("Android 设备")).toBeTruthy()
-    expect(screen.queryByText("Docker")).toBeNull()
+    expect(screen.queryByText("虚拟机")).toBeNull()
     expect(screen.queryByText("媒体库")).toBeNull()
     expect(screen.queryByText("Pi Agent")).toBeNull()
   })

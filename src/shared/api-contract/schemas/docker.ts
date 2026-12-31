@@ -225,12 +225,115 @@ export const DockerNetworksResponseSchema = z.object({
   networks: z.array(DockerNetworkSchema),
 })
 
+/** Colima profile 或 Lima 实例名：只允许字母数字开头及 - _。 */
+export const DockerProfileNameSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/, "虚拟机名称包含非法字符")
+
+/** 可选 profile 查询参数；省略时使用宿主机默认 Docker 环境。 */
+export const DockerProfileQuerySchema = z.object({
+  profile: DockerProfileNameSchema.optional(),
+})
+
+/** 虚拟机类型：colima 可完整管理，lima 与独立 qemu 进程提供查看与日志。 */
+export const DOCKER_VM_KINDS = ["colima", "lima", "qemu"] as const
+export const DockerVmKindSchema = z.enum(DOCKER_VM_KINDS)
+
+/** 可读取尾部的虚拟机日志文件白名单。 */
+export const DOCKER_VM_LOG_FILES = [
+  "serial.log",
+  "serialv.log",
+  "ha.stderr.log",
+  "ha.stdout.log",
+] as const
+export const DockerVmLogFileSchema = z.enum(DOCKER_VM_LOG_FILES)
+
+export const DockerVmProcessSchema = z.object({
+  pid: z.number().int().positive(),
+  cpuPercent: z.number().nonnegative(),
+  rssBytes: z.number().int().nonnegative(),
+  elapsed: z.string(),
+  command: z.string(),
+})
+
+export const DockerVmMountSchema = z.object({
+  location: z.string(),
+  writable: z.boolean(),
+})
+
+export const DockerVmPortForwardSchema = z.object({
+  guestIp: z.string().nullable(),
+  guestPort: z.string(),
+  hostIp: z.string().nullable(),
+  hostPort: z.string(),
+  proto: z.string(),
+})
+
+export const DockerVmInstanceSchema = z.object({
+  id: z.string(),
+  kind: DockerVmKindSchema,
+  name: z.string(),
+  /** Colima profile 名称（仅 kind === "colima" 时非空）。 */
+  profile: z.string().nullable(),
+  instanceDir: z.string().nullable(),
+  status: z.enum(["running", "stopped", "other"]),
+  rawStatus: z.string(),
+  vmType: z.string().nullable(),
+  runtime: z.string().nullable(),
+  arch: z.string().nullable(),
+  cpus: z.number().int().nullable(),
+  memoryBytes: z.number().int().nullable(),
+  diskBytes: z.number().int().nullable(),
+  /** 宿主机实际占用空间（含数据盘目录）。 */
+  diskUsedBytes: z.number().int().nullable(),
+  socketPath: z.string().nullable(),
+  sshPort: z.number().int().nullable(),
+  /** 仅 Colima default profile 读取 LaunchAgent 开机自启状态。 */
+  autoStart: z.boolean().nullable(),
+  process: DockerVmProcessSchema.nullable(),
+  mounts: z.array(DockerVmMountSchema),
+  portForwards: z.array(DockerVmPortForwardSchema),
+  availableLogs: z.array(DockerVmLogFileSchema),
+  /** 是否支持通过本页执行启停/重启操作。 */
+  manageable: z.boolean(),
+  /** 该 VM 是否提供可用的 Docker socket（用于切换下方 Docker 视图）。 */
+  dockerAvailable: z.boolean(),
+})
+
+export const DockerVmsResponseSchema = z.object({
+  platform: z.string(),
+  colimaInstalled: z.boolean(),
+  limaInstalled: z.boolean(),
+  vms: z.array(DockerVmInstanceSchema),
+  checkedAt: z.number(),
+})
+
+export const DockerVmLogsQuerySchema = z.object({
+  kind: z.enum(["colima", "lima"]),
+  name: DockerProfileNameSchema,
+  file: DockerVmLogFileSchema,
+  maxBytes: z.coerce.number().int().min(1024).max(262_144).optional(),
+})
+
+export const DockerVmLogsResponseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  file: DockerVmLogFileSchema,
+  lines: z.array(z.string()),
+  truncated: z.boolean(),
+  sizeBytes: z.number().int().nonnegative(),
+  fetchedAt: z.number(),
+})
+
 /** 日志查询：只读，参数走 query。 */
 export const DockerContainerLogsQuerySchema = z.object({
   containerId: ContainerIdSchema,
   tail: z.coerce.number().int().min(1).max(2000).optional(),
   /** 只取该时间点之后的日志，毫秒时间戳。 */
   since: z.coerce.number().int().nonnegative().optional(),
+  profile: DockerProfileNameSchema.optional(),
 })
 
 export const DockerContainerLogsResponseSchema = z.object({
@@ -243,6 +346,7 @@ export const DockerContainerLogsResponseSchema = z.object({
 
 /** 新建容器：只接受可校验的配置，路径与运行态由服务端解析。 */
 export const DockerContainerCreateBodySchema = z.object({
+  profile: DockerProfileNameSchema.optional(),
   // 首字符必须是字母数字：挡住 --rm 这类被当成 docker 选项的取值
   image: z
     .string()
@@ -287,12 +391,14 @@ export const DockerContainerCreateBodySchema = z.object({
 
 /** 修改已有容器的重启策略（开机自启 / 常驻服务）。 */
 export const DockerContainerRestartPolicyBodySchema = z.object({
+  profile: DockerProfileNameSchema.optional(),
   containerId: ContainerIdSchema,
   restartPolicy: DockerRestartPolicySchema,
 })
 
 /** 容器动作入参；force 只对 stop 与 restart 生效。 */
 export const DockerContainerActionBodySchema = z.object({
+  profile: DockerProfileNameSchema.optional(),
   containerId: ContainerIdSchema,
   action: DockerContainerActionSchema,
   force: z.boolean().optional(),
@@ -300,6 +406,7 @@ export const DockerContainerActionBodySchema = z.object({
 
 /** 删除容器：运行中容器需要 force 才允许删除。 */
 export const DockerContainerDeleteBodySchema = z.object({
+  profile: DockerProfileNameSchema.optional(),
   containerId: ContainerIdSchema,
   force: z.boolean().optional(),
 })
@@ -313,6 +420,7 @@ const ImageReferenceSchema = z
 
 /** 将容器提交为本地镜像（docker commit）；pause 默认 false，避免冻结在线容器。 */
 export const DockerContainerCommitBodySchema = z.object({
+  profile: DockerProfileNameSchema.optional(),
   containerId: ContainerIdSchema,
   image: ImageReferenceSchema,
   comment: z.string().max(500).optional(),
@@ -320,11 +428,13 @@ export const DockerContainerCommitBodySchema = z.object({
 })
 
 export const DockerImagePullBodySchema = z.object({
+  profile: DockerProfileNameSchema.optional(),
   image: ImageReferenceSchema,
 })
 
 /** 给本地镜像重命名或新增标签（docker tag）；removeSource 为 true 时在核实新标签存在后移除旧标签。 */
 export const DockerImageTagBodySchema = z.object({
+  profile: DockerProfileNameSchema.optional(),
   source: ImageReferenceSchema,
   target: ImageReferenceSchema,
   removeSource: z.boolean().optional(),
@@ -332,6 +442,7 @@ export const DockerImageTagBodySchema = z.object({
 
 /** 删除镜像：被容器引用时需要 force 才允许删除。 */
 export const DockerImageDeleteBodySchema = z.object({
+  profile: DockerProfileNameSchema.optional(),
   imageId: ImageReferenceSchema,
   force: z.boolean().optional(),
 })
@@ -345,15 +456,18 @@ const ResourceIdentifierSchema = (max: number) =>
     .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "标识包含非法字符")
 
 export const DockerVolumeDeleteBodySchema = z.object({
+  profile: DockerProfileNameSchema.optional(),
   name: ResourceIdentifierSchema(255),
 })
 
 export const DockerNetworkDeleteBodySchema = z.object({
+  profile: DockerProfileNameSchema.optional(),
   networkId: ResourceIdentifierSchema(128),
 })
 
 export const DockerColimaActionBodySchema = z.object({
   action: DockerColimaActionSchema,
+  profile: DockerProfileNameSchema.optional(),
 })
 
 /** 切换 macOS Colima（sh.brew.colima LaunchAgent）的开机自启。 */

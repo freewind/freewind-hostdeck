@@ -190,7 +190,7 @@ const HOME_BIN_DIRS = ["/opt/homebrew/bin", "/usr/local/bin"]
  * 可执行文件优先用 PATH 里的名字；服务由 launchd 拉起时 PATH 往往很短，
  * 所以 PATH 找不到时再补几个常见安装目录（Homebrew 与 docker CLI 插件目录）。
  */
-const commandCandidates = (command: string): string[] => [
+export const commandCandidates = (command: string): string[] => [
   command,
   ...HOME_BIN_DIRS.map((dir) => path.join(dir, command)),
   path.join(os.homedir(), ".docker", "bin", command),
@@ -275,11 +275,13 @@ export const toCommandError = (
       detail
     )
   }
-  // colima 的「已在运行 / 未在运行」是状态冲突，不是故障
-  if (/colima is already running/i.test(detail)) {
+  // colima 的「已在运行 / 未在运行」是状态冲突，不是故障（非默认 profile 会带 [profile=...]）
+  if (/colima(?:\s+\[[^\]]+\])?\s+is already running/i.test(detail)) {
     return new DockerCommandError("conflict", "Colima 已在运行", detail)
   }
-  if (/colima is not running|no instance found/i.test(detail)) {
+  if (
+    /colima(?:\s+\[[^\]]+\])?\s+is not running|no instance found/i.test(detail)
+  ) {
     return new DockerCommandError("conflict", "Colima 未在运行", detail)
   }
   // 文案取自真机实测：镜像被引用、卷被使用、网络有活跃端点、内置网络
@@ -893,19 +895,42 @@ export const parseVersion = (text: string): string => {
 }
 
 /**
- * colima status 的输出是几行日志（logrus 写法 `msg="arch: x86_64"`）。
- * 停止状态各版本措辞不同，统一按「不处于 running」处理；取值要去掉行尾引号。
+ * 解析 `colima status --json` 的输出。
+ * 运行时返回 JSON 对象（含 cpu/memory/disk 等字段）；未运行时退出码为 1，由调用方按 stopped 处理。
  */
 export const parseColimaStatus = (
   text: string
-): { running: boolean; runtime: string | null; arch: string | null } => {
-  const running = /colima is running/i.test(text)
-  const field = (name: string): string | null =>
-    new RegExp(`${name}:\\s*([^"\\s\\\\]+)`).exec(text)?.[1] ?? null
+): {
+  running: boolean
+  runtime: string | null
+  arch: string | null
+  cpus: number | null
+  memoryBytes: number | null
+  diskBytes: number | null
+} => {
+  const item = asRecord(parseJsonValue(text))
+  const hasPayload = Object.keys(item).length > 0
+  if (!hasPayload) {
+    return {
+      running: false,
+      runtime: null,
+      arch: null,
+      cpus: null,
+      memoryBytes: null,
+      diskBytes: null,
+    }
+  }
+  const intOrNull = (value: unknown): number | null =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0
+      ? Math.trunc(value)
+      : null
   return {
-    running,
-    runtime: field("runtime"),
-    arch: field("arch"),
+    running: true,
+    runtime: asText(item.runtime) || null,
+    arch: asText(item.arch) || null,
+    cpus: intOrNull(item.cpu),
+    memoryBytes: intOrNull(item.memory),
+    diskBytes: intOrNull(item.disk),
   }
 }
 
@@ -1132,17 +1157,45 @@ export const createPullProgressTracker = () => {
   }
 }
 
+const COLIMA_PROFILE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
+
+const assertColimaProfile = (profile: string): void => {
+  if (!COLIMA_PROFILE_PATTERN.test(profile)) {
+    throw new DockerCommandError(
+      "invalid_input",
+      "虚拟机 profile 名称包含非法字符。"
+    )
+  }
+}
+
+export const colimaSocketPathOf = (profile: string): string => {
+  assertColimaProfile(profile)
+  return path.join(os.homedir(), ".colima", profile, "docker.sock")
+}
+
 export const createDockerCli = (
   options: {
     run?: DockerCommandRunner
     cache?: DockerCache
     /** 写操作后失效只读缓存；默认用 common/collect 的失效能力 */
     invalidate?: (prefix?: string) => void
+    /** 可选 Colima profile：指定后通过 -H unix://~/.colima/<profile>/docker.sock 访问。 */
+    profile?: string
   } = {}
 ) => {
   const run = options.run ?? execCommand
   const cache = options.cache ?? cached
   const invalidate = options.invalidate ?? invalidateCached
+  const boundProfile = options.profile?.trim() || undefined
+  if (boundProfile) assertColimaProfile(boundProfile)
+  const cacheKey = (name: string): string =>
+    boundProfile ? `docker:p:${boundProfile}:${name}` : `docker:${name}`
+  const colimaProfileArgs = (profile?: string): string[] => {
+    const resolved = profile?.trim() || boundProfile
+    if (!resolved || resolved === "default") return []
+    assertColimaProfile(resolved)
+    return ["--profile", resolved]
+  }
 
   /**
    * 写操作改了真实状态：列表缓存立刻失效，页面不必等 TTL 过期。
@@ -1178,7 +1231,12 @@ export const createDockerCli = (
     args: string[],
     timeoutMs: number,
     onOutput?: (chunk: string) => void
-  ): Promise<CommandOutput> => runCommand("docker", args, timeoutMs, onOutput)
+  ): Promise<CommandOutput> => {
+    const fullArgs = boundProfile
+      ? ["-H", `unix://${colimaSocketPathOf(boundProfile)}`, ...args]
+      : args
+    return runCommand("docker", fullArgs, timeoutMs, onOutput)
+  }
 
   const colima = (args: string[], timeoutMs: number): Promise<CommandOutput> =>
     runCommand("colima", args, timeoutMs)
@@ -1234,7 +1292,7 @@ export const createDockerCli = (
   ): Promise<T> => (isDockerWriteGraceActive() ? load() : cache(key, ttl, load))
 
   const listContainers = (): Promise<DockerContainer[]> =>
-    readList("docker:containers", TTL.containers, async () => {
+    readList(cacheKey("containers"), TTL.containers, async () => {
       const [ids, listed, statsOut, sizesOut] = await Promise.all([
         docker(["ps", "-aq"], TIMEOUT.list),
         containers(),
@@ -1255,7 +1313,7 @@ export const createDockerCli = (
     })
 
   const listImages = (): Promise<DockerImage[]> =>
-    readList("docker:images", TTL.images, async () => {
+    readList(cacheKey("images"), TTL.images, async () => {
       const [imagesOut, containerIdsOut] = await Promise.all([
         docker(["images", "--format", "json"], TIMEOUT.list),
         docker(["ps", "-aq"], TIMEOUT.list),
@@ -1297,7 +1355,7 @@ export const createDockerCli = (
     })
 
   const listNetworks = (): Promise<Omit<DockerNetwork, "builtin">[]> =>
-    readList("docker:networks", TTL.networks, async () => {
+    readList(cacheKey("networks"), TTL.networks, async () => {
       const [listed, rawContainers] = await Promise.all([
         docker(["network", "ls", "--format", "json"], TIMEOUT.list),
         containers(),
@@ -1313,7 +1371,7 @@ export const createDockerCli = (
     })
 
   const listVolumes = (): Promise<DockerVolume[]> =>
-    readList("docker:volumes", TTL.volumes, async () => {
+    readList(cacheKey("volumes"), TTL.volumes, async () => {
       const listed = await docker(
         ["volume", "ls", "--format", "json"],
         TIMEOUT.list
@@ -1399,7 +1457,7 @@ export const createDockerCli = (
   }
 
   const getInfo = (): Promise<DockerInfo> =>
-    readList("docker:info", TTL.info, async () =>
+    readList(cacheKey("info"), TTL.info, async () =>
       parseInfo(
         (await docker(["info", "--format", "{{json .}}"], TIMEOUT.quick)).stdout
       )
@@ -1407,12 +1465,12 @@ export const createDockerCli = (
 
   /** 概览要的磁盘占用：Images 行已去重共享层，比逐镜像求和更准。 */
   const getDiskUsage = (): Promise<Map<string, number>> =>
-    readList("docker:disk-usage", TTL.info, async () =>
+    readList(cacheKey("disk-usage"), TTL.info, async () =>
       parseDiskUsage((await docker(["system", "df"], TIMEOUT.list)).stdout)
     )
 
   const getVersion = (): Promise<string> =>
-    cache("docker:version", TTL.version, async () =>
+    cache(cacheKey("version"), TTL.version, async () =>
       parseVersion(
         (await docker(["version", "--format", "{{json .}}"], TIMEOUT.quick))
           .stdout
@@ -1745,13 +1803,21 @@ export const createDockerCli = (
       : "已关闭 Colima 开机自启（sh.brew.colima）"
   }
 
-  const getColimaStatus = async (): Promise<DockerColimaStatus> => {
+  const getColimaStatus = async (
+    profile?: string
+  ): Promise<DockerColimaStatus> => {
+    const resolvedProfile = profile?.trim() || boundProfile
+    const isDefault = !resolvedProfile || resolvedProfile === "default"
+    const label = isDefault ? "colima" : `colima (${resolvedProfile})`
     const checkedAt = Date.now()
-    const autoStart = await readColimaAutoStart()
-    let output = ""
+    const autoStart = isDefault ? await readColimaAutoStart() : null
+    let stdout = ""
     try {
-      const result = await colima(["status"], TIMEOUT.quick)
-      output = `${result.stdout}\n${result.stderr}`
+      const result = await colima(
+        ["status", "--json", ...colimaProfileArgs(resolvedProfile)],
+        TIMEOUT.quick
+      )
+      stdout = result.stdout
     } catch (error) {
       if (
         !(error instanceof DockerCommandError) ||
@@ -1767,7 +1833,7 @@ export const createDockerCli = (
       return {
         installed: true,
         running: false,
-        status: "colima 未运行",
+        status: `${label} 未运行`,
         runtime: null,
         arch: null,
         cpus: null,
@@ -1777,12 +1843,12 @@ export const createDockerCli = (
         checkedAt,
       }
     }
-    const parsed = parseColimaStatus(output)
+    const parsed = parseColimaStatus(stdout)
     if (!parsed.running) {
       return {
         installed: true,
         running: false,
-        status: "colima 未运行",
+        status: `${label} 未运行`,
         runtime: null,
         arch: null,
         cpus: null,
@@ -1795,33 +1861,36 @@ export const createDockerCli = (
     return {
       installed: true,
       running: true,
-      status: "colima 运行中",
+      status: `${label} 运行中`,
       runtime: parsed.runtime,
       arch: parsed.arch,
-      // status 文本不提供资源配额，需要这些数字时改用 colima list。
-      cpus: null,
-      memoryBytes: null,
-      diskBytes: null,
+      cpus: parsed.cpus,
+      memoryBytes: parsed.memoryBytes,
+      diskBytes: parsed.diskBytes,
       autoStart,
       checkedAt,
     }
   }
 
-  const startColima = async (): Promise<string> => {
-    const result = await colima(["start"], TIMEOUT.colimaStart)
+  const startColima = async (profile?: string): Promise<string> => {
+    const resolved = profile?.trim() || boundProfile
+    const args = ["start", ...colimaProfileArgs(resolved)]
+    const result = await colima(args, TIMEOUT.colimaStart)
     afterWrite()
     return (
       firstMeaningfulLine(`${result.stdout}\n${result.stderr}`) ??
-      "colima 已启动"
+      `colima${resolved && resolved !== "default" ? `「${resolved}」` : ""} 已启动`
     )
   }
 
-  const stopColima = async (): Promise<string> => {
-    const result = await colima(["stop"], TIMEOUT.colimaStop)
+  const stopColima = async (profile?: string): Promise<string> => {
+    const resolved = profile?.trim() || boundProfile
+    const args = ["stop", ...colimaProfileArgs(resolved)]
+    const result = await colima(args, TIMEOUT.colimaStop)
     afterWrite()
     return (
       firstMeaningfulLine(`${result.stdout}\n${result.stderr}`) ??
-      "colima 已停止"
+      `colima${resolved && resolved !== "default" ? `「${resolved}」` : ""} 已停止`
     )
   }
 
@@ -1835,6 +1904,7 @@ export const createDockerCli = (
     getDiskUsage,
     getVersion,
     getColimaStatus,
+    readColimaAutoStart,
     setColimaAutoStart,
     startColima,
     stopColima,
@@ -1860,3 +1930,18 @@ export const createDockerCli = (
 
 /** 生产使用的默认执行层实例。 */
 export const dockerCli = createDockerCli()
+
+const profileCliCache = new Map<string, DockerCli>()
+
+/** 按 Colima profile 获取绑定了对应 Docker socket 的 CLI 实例；空值返回默认实例。 */
+export const dockerCliForProfile = (profile?: string): DockerCli => {
+  const normalized = profile?.trim()
+  if (!normalized) return dockerCli
+  assertColimaProfile(normalized)
+  let instance = profileCliCache.get(normalized)
+  if (!instance) {
+    instance = createDockerCli({ profile: normalized })
+    profileCliCache.set(normalized, instance)
+  }
+  return instance
+}

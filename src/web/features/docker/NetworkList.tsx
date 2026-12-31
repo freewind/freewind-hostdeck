@@ -34,8 +34,8 @@ import { Network, Trash2 } from "lucide-react"
 
 export const BUILTIN_NETWORK_HINT = "Docker 内置网络，不能删除"
 
-export const NetworkList = () => {
-  const model = useDockerNetworks()
+export const NetworkList = ({ profile }: { profile?: string }) => {
+  const model = useDockerNetworks(profile)
   const isDesktop = useIsDesktop()
   const submission = useDialogSubmit(
     () => model.cancelRemove(),

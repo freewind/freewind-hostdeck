@@ -568,8 +568,18 @@ import type {
   DockerNetworksResponseSchema,
   DockerOverviewSchema,
   DockerPortMappingSchema,
+  DockerProfileQuerySchema,
   DockerRestartPolicySchema,
   DockerUnavailableReasonSchema,
+  DockerVmInstanceSchema,
+  DockerVmKindSchema,
+  DockerVmLogFileSchema,
+  DockerVmLogsQuerySchema,
+  DockerVmLogsResponseSchema,
+  DockerVmMountSchema,
+  DockerVmPortForwardSchema,
+  DockerVmProcessSchema,
+  DockerVmsResponseSchema,
   DockerVolumeDeleteBodySchema,
   DockerVolumeSchema,
   DockerVolumesResponseSchema,
@@ -644,6 +654,16 @@ export type DockerColimaActionBody = z.infer<
 export type DockerColimaAutoStartBody = z.infer<
   typeof DockerColimaAutoStartBodySchema
 >
+export type DockerProfileQuery = z.infer<typeof DockerProfileQuerySchema>
+export type DockerVmKind = z.infer<typeof DockerVmKindSchema>
+export type DockerVmLogFile = z.infer<typeof DockerVmLogFileSchema>
+export type DockerVmProcess = z.infer<typeof DockerVmProcessSchema>
+export type DockerVmMount = z.infer<typeof DockerVmMountSchema>
+export type DockerVmPortForward = z.infer<typeof DockerVmPortForwardSchema>
+export type DockerVmInstance = z.infer<typeof DockerVmInstanceSchema>
+export type DockerVmsResponse = z.infer<typeof DockerVmsResponseSchema>
+export type DockerVmLogsQuery = z.infer<typeof DockerVmLogsQuerySchema>
+export type DockerVmLogsResponse = z.infer<typeof DockerVmLogsResponseSchema>
 
 import type {
   DatabaseCapabilitySchema,

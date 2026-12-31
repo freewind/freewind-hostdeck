@@ -28,6 +28,7 @@ import { useHistoryOverlay } from "@web/hooks/use-history-overlay"
 
 type ContainerLogsSheetProps = {
   container: DockerContainer | null
+  profile?: string
   onClose: () => void
 }
 
@@ -37,7 +38,11 @@ type ContainerLogsSheetProps = {
  */
 export const ContainerLogsSheet = (props: ContainerLogsSheetProps) => {
   const containerId = props.container?.id ?? ""
-  const logs = useDockerContainerLogsQuery(containerId, DOCKER_LOG_TAIL_DEFAULT)
+  const logs = useDockerContainerLogsQuery(
+    containerId,
+    DOCKER_LOG_TAIL_DEFAULT,
+    props.profile
+  )
 
   useHistoryOverlay(props.container !== null, props.onClose)
 

@@ -36,8 +36,8 @@ import { Database, Trash2 } from "lucide-react"
 const sizeTextOf = (volume: DockerVolume): string =>
   volume.sizeBytes === null ? "未知" : formatBytes(volume.sizeBytes)
 
-export const VolumeList = () => {
-  const model = useDockerVolumes()
+export const VolumeList = ({ profile }: { profile?: string }) => {
+  const model = useDockerVolumes(profile)
   const isDesktop = useIsDesktop()
   const submission = useDialogSubmit(
     () => model.cancelRemove(),

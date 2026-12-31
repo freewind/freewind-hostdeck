@@ -398,6 +398,8 @@ export const ApiPath = {
   databaseRecordDelete: `${API_BASE}/database/tables/:table/records/delete`,
   databaseBackups: `${API_BASE}/database/backups`,
   databaseBackup: `${API_BASE}/database/backups/:backupId`,
+  dockerVms: `${API_BASE}/docker/vms`,
+  dockerVmLogs: `${API_BASE}/docker/vms/logs`,
   databaseBackupsDelete: `${API_BASE}/database/backups/delete`,
   databaseBackupRestore: `${API_BASE}/database/backups/restore`,
   /**

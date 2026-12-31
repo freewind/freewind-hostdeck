@@ -561,7 +561,7 @@ export const useAndroidNapcatStatus = (enabled = true) =>
 export const useAndroidColimaOverview = (enabled = true) =>
   useQuery({
     queryKey: androidKeys.colimaOverview,
-    queryFn: fetchDockerOverview,
+    queryFn: () => fetchDockerOverview(),
     enabled,
     staleTime: 5_000,
     retry: false,
@@ -570,7 +570,7 @@ export const useAndroidColimaOverview = (enabled = true) =>
 export const useAndroidColimaImages = (enabled = true) =>
   useQuery({
     queryKey: androidKeys.colimaImages,
-    queryFn: fetchDockerImages,
+    queryFn: () => fetchDockerImages(),
     enabled,
     staleTime: 10_000,
     retry: false,

@@ -100,21 +100,31 @@ const containerActionPayload = (
 ): DockerActionPayload => {
   switch (body.action) {
     case "start":
-      return { action: "containerStart", containerId: body.containerId }
+      return {
+        action: "containerStart",
+        profile: body.profile,
+        containerId: body.containerId,
+      }
     case "stop":
       return {
         action: "containerStop",
+        profile: body.profile,
         containerId: body.containerId,
         force: body.force,
       }
     case "restart":
       return {
         action: "containerRestart",
+        profile: body.profile,
         containerId: body.containerId,
         force: body.force,
       }
     case "kill":
-      return { action: "containerKill", containerId: body.containerId }
+      return {
+        action: "containerKill",
+        profile: body.profile,
+        containerId: body.containerId,
+      }
   }
 }
 
@@ -172,7 +182,7 @@ const submitColimaAction = async (
 ) => {
   const outcome = await runtime.runner.submit<ActionResponse>({
     kind: COLIMA_ACTION_KIND,
-    target: dockerColimaTaskTarget(),
+    target: dockerColimaTaskTarget(options.payload.profile),
     payload: options.payload,
     requestId: options.requestId,
     toCompletedResponse: (result) => ({
@@ -186,15 +196,17 @@ const submitColimaAction = async (
 export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
   createDomainApp()
     .openapi(dockerRoutes.getDockerOverview, async (c) => {
+      const { profile } = c.req.valid("query")
       try {
-        return c.json(await service.getOverview(), 200)
+        return c.json(await service.getOverview(profile), 200)
       } catch (error) {
         return failRead(c, error)
       }
     })
     .openapi(dockerRoutes.listDockerContainers, async (c) => {
+      const { profile } = c.req.valid("query")
       try {
-        return c.json(await service.listContainers(), 200)
+        return c.json(await service.listContainers(profile), 200)
       } catch (error) {
         return failRead(c, error)
       }
@@ -208,30 +220,51 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
       }
     })
     .openapi(dockerRoutes.listDockerImages, async (c) => {
+      const { profile } = c.req.valid("query")
       try {
-        return c.json(await service.listImages(), 200)
+        return c.json(await service.listImages(profile), 200)
       } catch (error) {
         return failRead(c, error)
       }
     })
     .openapi(dockerRoutes.listDockerVolumes, async (c) => {
+      const { profile } = c.req.valid("query")
       try {
-        return c.json(await service.listVolumes(), 200)
+        return c.json(await service.listVolumes(profile), 200)
       } catch (error) {
         return failRead(c, error)
       }
     })
     .openapi(dockerRoutes.listDockerNetworks, async (c) => {
+      const { profile } = c.req.valid("query")
       try {
-        return c.json(await service.listNetworks(), 200)
+        return c.json(await service.listNetworks(profile), 200)
       } catch (error) {
         return failRead(c, error)
       }
     })
     .openapi(dockerRoutes.getDockerColimaStatus, async (c) => {
+      const { profile } = c.req.valid("query")
       try {
-        return c.json(await service.getColimaStatus(), 200)
+        return c.json(await service.getColimaStatus(profile), 200)
       } catch (error) {
+        return failRead(c, error)
+      }
+    })
+    .openapi(dockerRoutes.listDockerVms, async (c) => {
+      try {
+        return c.json(await service.listVms(), 200)
+      } catch (error) {
+        return failRead(c, error)
+      }
+    })
+    .openapi(dockerRoutes.getDockerVmLogs, (c) => {
+      const query = c.req.valid("query")
+      try {
+        return c.json(service.readVmLogs(query), 200)
+      } catch (error) {
+        const mapped = publicSystemError(normalizeDockerError(error))
+        if (mapped.status === 404) return c.json(mapped.body, 404)
         return failRead(c, error)
       }
     })
@@ -240,7 +273,9 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
       const body = c.req.valid("json")
       try {
         invalidateDockerReads()
-        if ((await service.findContainer(body.containerId)) === null) {
+        if (
+          (await service.findContainer(body.containerId, body.profile)) === null
+        ) {
           return c.json({ message: "容器不存在，请重新读取列表" }, 404)
         }
         return await submitContainerAction(c, runtime, {
@@ -256,12 +291,15 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
       const body = c.req.valid("json")
       try {
         invalidateDockerReads()
-        if ((await service.findContainer(body.containerId)) === null) {
+        if (
+          (await service.findContainer(body.containerId, body.profile)) === null
+        ) {
           return c.json({ message: "容器不存在，请重新读取列表" }, 404)
         }
         return await submitContainerAction(c, runtime, {
           payload: {
             action: "containerCommit",
+            profile: body.profile,
             containerId: body.containerId,
             image: body.image,
             comment: body.comment,
@@ -278,12 +316,15 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
       const body = c.req.valid("json")
       try {
         invalidateDockerReads()
-        if ((await service.findContainer(body.containerId)) === null) {
+        if (
+          (await service.findContainer(body.containerId, body.profile)) === null
+        ) {
           return c.json({ message: "容器不存在，请重新读取列表" }, 404)
         }
         return await submitContainerAction(c, runtime, {
           payload: {
             action: "containerUpdateRestartPolicy",
+            profile: body.profile,
             containerId: body.containerId,
             restartPolicy: body.restartPolicy,
           },
@@ -298,7 +339,7 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
       const body = c.req.valid("json")
       try {
         invalidateDockerReads()
-        if (!(await service.imageExists(body.image))) {
+        if (!(await service.imageExists(body.image, body.profile))) {
           return c.json(
             {
               message: "本地没有该镜像，请先在镜像页拉取",
@@ -309,7 +350,7 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
         }
         if (
           body.name !== undefined &&
-          (await service.findContainer(body.name)) !== null
+          (await service.findContainer(body.name, body.profile)) !== null
         ) {
           return c.json(
             {
@@ -323,7 +364,11 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
           c,
           runtime,
           {
-            payload: { action: "containerCreate", container: body },
+            payload: {
+              action: "containerCreate",
+              profile: body.profile,
+              container: body,
+            },
             requestId: headers[TASK_REQUEST_ID_HEADER],
             completedStatus: 201,
             parseCompleted: (result) => {
@@ -345,7 +390,11 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
       try {
         invalidateDockerReads()
         return await submitDockerAction(c, runtime, {
-          payload: { action: "imagePull", image: body.image },
+          payload: {
+            action: "imagePull",
+            profile: body.profile,
+            image: body.image,
+          },
           requestId: headers[TASK_REQUEST_ID_HEADER],
           completedStatus: 200,
           parseCompleted: actionResponseOf,
@@ -368,12 +417,13 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
             409
           )
         }
-        if (!(await service.imageExists(body.source))) {
+        if (!(await service.imageExists(body.source, body.profile))) {
           return c.json({ message: "原镜像不存在，请重新读取列表" }, 404)
         }
         return await submitDockerAction(c, runtime, {
           payload: {
             action: "imageTag",
+            profile: body.profile,
             source: body.source,
             target: body.target,
             removeSource: body.removeSource,
@@ -394,6 +444,7 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
         return await submitDockerAction(c, runtime, {
           payload: {
             action: "imageRemove",
+            profile: body.profile,
             imageId: body.imageId,
             force: body.force,
           },
@@ -411,7 +462,11 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
       try {
         invalidateDockerReads()
         return await submitDockerAction(c, runtime, {
-          payload: { action: "volumeRemove", name: body.name },
+          payload: {
+            action: "volumeRemove",
+            profile: body.profile,
+            name: body.name,
+          },
           requestId: headers[TASK_REQUEST_ID_HEADER],
           completedStatus: 200,
           parseCompleted: actionResponseOf,
@@ -426,7 +481,11 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
       try {
         invalidateDockerReads()
         return await submitDockerAction(c, runtime, {
-          payload: { action: "networkRemove", networkId: body.networkId },
+          payload: {
+            action: "networkRemove",
+            profile: body.profile,
+            networkId: body.networkId,
+          },
           requestId: headers[TASK_REQUEST_ID_HEADER],
           completedStatus: 200,
           parseCompleted: actionResponseOf,
@@ -440,11 +499,15 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
       const body = c.req.valid("json")
       try {
         invalidateDockerReads()
-        const status = await service.getColimaStatus()
+        const status = await service.getColimaStatus(body.profile)
+        const label =
+          body.profile && body.profile !== "default"
+            ? `Colima「${body.profile}」`
+            : "Colima"
         if (body.action === "start" && status.running) {
           return c.json(
             {
-              message: "Colima 已在运行",
+              message: `${label} 已在运行`,
               executionStatus: "not_started" as const,
             },
             409
@@ -453,14 +516,14 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
         if (body.action !== "start" && !status.running) {
           return c.json(
             {
-              message: "Colima 未在运行",
+              message: `${label} 未在运行`,
               executionStatus: "not_started" as const,
             },
             409
           )
         }
         return await submitColimaAction(c, runtime, {
-          payload: { action: body.action },
+          payload: { action: body.action, profile: body.profile },
           requestId: headers[TASK_REQUEST_ID_HEADER],
         })
       } catch (error) {
@@ -495,7 +558,10 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
       const body = c.req.valid("json")
       try {
         invalidateDockerReads()
-        const container = await service.findContainer(body.containerId)
+        const container = await service.findContainer(
+          body.containerId,
+          body.profile
+        )
         if (container === null) {
           return c.json({ message: "容器不存在，请重新读取列表" }, 404)
         }
@@ -511,6 +577,7 @@ export const createDockerApp = (service: DockerService, runtime: TaskRuntime) =>
         return await submitContainerAction(c, runtime, {
           payload: {
             action: "containerRemove",
+            profile: body.profile,
             containerId: body.containerId,
             force: body.force,
           },

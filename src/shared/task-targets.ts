@@ -75,8 +75,11 @@ export const dockerVolumeTaskTarget = (name: string): string =>
 export const dockerNetworkTaskTarget = (id: string): string =>
   `docker:network:${id}`
 
-/** Colima 虚拟机是全局资源，任何动作都相互排斥（任务 9 接入）。 */
-export const dockerColimaTaskTarget = (): string => "docker:colima"
+/** Colima 虚拟机按 profile 加锁：不同 profile 可并行，同一 profile 互斥。 */
+export const dockerColimaTaskTarget = (profile?: string): string =>
+  !profile || profile === "default"
+    ? "docker:colima"
+    : `docker:colima:${profile}`
 
 /**
  * 数据库备份读取整库，因此共用一把域级锁：同一时间只跑一个备份，

@@ -33,6 +33,10 @@ import {
   DockerNetworkDeleteBodySchema,
   DockerNetworksResponseSchema,
   DockerOverviewSchema,
+  DockerProfileQuerySchema,
+  DockerVmLogsQuerySchema,
+  DockerVmLogsResponseSchema,
+  DockerVmsResponseSchema,
   DockerVolumeDeleteBodySchema,
   DockerVolumesResponseSchema,
 } from "../schemas/docker"
@@ -49,6 +53,7 @@ export const dockerRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.dockerOverview),
     summary: "获取 Docker 概览",
+    request: { query: DockerProfileQuerySchema },
     responses: {
       200: jsonContent(DockerOverviewSchema, "Docker 概览"),
       ...commonErrorResponses,
@@ -58,6 +63,7 @@ export const dockerRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.dockerContainers),
     summary: "获取容器列表",
+    request: { query: DockerProfileQuerySchema },
     responses: {
       200: jsonContent(DockerContainersResponseSchema, "容器列表"),
       ...commonErrorResponses,
@@ -77,6 +83,7 @@ export const dockerRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.dockerImages),
     summary: "获取镜像列表",
+    request: { query: DockerProfileQuerySchema },
     responses: {
       200: jsonContent(DockerImagesResponseSchema, "镜像列表"),
       ...commonErrorResponses,
@@ -86,6 +93,7 @@ export const dockerRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.dockerVolumes),
     summary: "获取卷列表",
+    request: { query: DockerProfileQuerySchema },
     responses: {
       200: jsonContent(DockerVolumesResponseSchema, "卷列表"),
       ...commonErrorResponses,
@@ -95,6 +103,7 @@ export const dockerRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.dockerNetworks),
     summary: "获取网络列表",
+    request: { query: DockerProfileQuerySchema },
     responses: {
       200: jsonContent(DockerNetworksResponseSchema, "网络列表"),
       ...commonErrorResponses,
@@ -104,8 +113,29 @@ export const dockerRoutes = {
     method: "get",
     path: toOpenApiPath(ApiPath.dockerColima),
     summary: "获取 Colima 状态",
+    request: { query: DockerProfileQuerySchema },
     responses: {
       200: jsonContent(DockerColimaStatusSchema, "Colima 状态"),
+      ...commonErrorResponses,
+    },
+  }),
+  listDockerVms: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.dockerVms),
+    summary: "获取本机虚拟机列表（Colima / Lima / QEMU）",
+    responses: {
+      200: jsonContent(DockerVmsResponseSchema, "虚拟机列表"),
+      ...commonErrorResponses,
+    },
+  }),
+  getDockerVmLogs: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.dockerVmLogs),
+    summary: "获取虚拟机日志尾部内容",
+    request: { query: DockerVmLogsQuerySchema },
+    responses: {
+      200: jsonContent(DockerVmLogsResponseSchema, "虚拟机日志"),
+      ...errorResponses(404),
       ...commonErrorResponses,
     },
   }),
