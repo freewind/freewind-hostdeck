@@ -3,6 +3,7 @@ package com.freewind.hostdeck.ime
 import android.content.Context
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -11,6 +12,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
@@ -65,33 +67,54 @@ class HostDeckImeService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         val density = resources.displayMetrics.density
-        val padH = (12 * density).toInt()
-        val padV = (6 * density).toInt()
+        val padH = (16 * density).toInt()
+        val padTop = (14 * density).toInt()
+        // 即使系统未下发导航栏 inset，也预留基础底部留白，避免按钮贴底误触。
+        val basePadBottom = (18 * density).toInt()
+        val btnPadH = (16 * density).toInt()
+        val btnPadV = (10 * density).toInt()
+        val btnMinHeight = (44 * density).toInt()
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.parseColor("#0F172A"))
-            setPadding(padH, padV, padH, padV)
+            setPadding(padH, padTop, padH, basePadBottom)
+            minimumHeight = (72 * density).toInt()
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
+            setOnApplyWindowInsetsListener { view, insets ->
+                val navBottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    insets.getInsets(
+                        WindowInsets.Type.navigationBars() or
+                            WindowInsets.Type.mandatorySystemGestures() or
+                            WindowInsets.Type.displayCutout()
+                    ).bottom
+                } else {
+                    @Suppress("DEPRECATION")
+                    insets.systemWindowInsetBottom
+                }
+                view.setPadding(padH, padTop, padH, basePadBottom + navBottom)
+                insets
+            }
+            post { requestApplyInsets() }
         }
         val label = TextView(this).apply {
             text = "HostDeck 远程输入中"
             setTextColor(Color.parseColor("#E2E8F0"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val switchBtn = Button(this).apply {
             text = "切回输入法"
             setTextColor(Color.parseColor("#E2E8F0"))
             setBackgroundColor(Color.parseColor("#1E293B"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             isAllCaps = false
-            setPadding(padH, padV / 2, padH, padV / 2)
-            minHeight = 0
-            minimumHeight = 0
+            setPadding(btnPadH, btnPadV, btnPadH, btnPadV)
+            minHeight = btnMinHeight
+            minimumHeight = btnMinHeight
             setOnClickListener {
                 val restored = restoreCallback?.invoke() == true
                 if (!restored) {
