@@ -619,7 +619,7 @@ describe("GlobalGroupStagePage", () => {
     ).toBe("/?host=host-e3&feature=linux-qq")
   })
 
-  it("未安装 Docker 的主机静默跳过，未运行/无权限降级为状态提示，真实故障才进错误框", async () => {
+  it("Docker 不可用（未安装/未运行/无权限）的主机在发现页静默跳过，真实故障才进错误框", async () => {
     mockFetchHosts.mockResolvedValue({
       local: {
         id: "local",
@@ -748,9 +748,9 @@ describe("GlobalGroupStagePage", () => {
       expect(
         screen.getByText(/boom-box Docker 发现失败：命令超时/)
       ).toBeTruthy()
-      expect(screen.getByText("部分主机 Docker 当前不可用")).toBeTruthy()
-      expect(screen.getByText(/perm-box：没有访问 Docker 的权限/)).toBeTruthy()
     })
+    expect(screen.queryByText("部分主机 Docker 当前不可用")).toBeNull()
     expect(screen.queryByText(/ali-server/)).toBeNull()
+    expect(screen.queryByText(/perm-box/)).toBeNull()
   })
 })
