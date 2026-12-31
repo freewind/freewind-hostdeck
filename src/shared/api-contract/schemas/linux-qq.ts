@@ -182,6 +182,7 @@ export const LinuxQqAiSuggestResponseSchema = z.object({
 
 export const LinuxQqSessionItemSchema = z.object({
   name: z.string(),
+  qq: z.string().nullable(),
   lastTime: z.string(),
   preview: z.string(),
   avatar: z.string().nullable(),
@@ -191,13 +192,16 @@ export const LinuxQqSessionsResponseSchema = z.object({
   sampledAt: z.number(),
   stage: LinuxQqStageSchema,
   selfName: z.string().nullable(),
+  selfQq: z.string().nullable(),
   selfAvatar: z.string().nullable(),
   activeChat: z.string().nullable(),
+  activeChatQq: z.string().nullable(),
   sessions: z.array(LinuxQqSessionItemSchema),
 })
 
 export const LinuxQqContactItemSchema = z.object({
   name: z.string(),
+  qq: z.string().nullable(),
   category: z.string(),
   status: z.string(),
   avatar: z.string().nullable(),
@@ -205,6 +209,7 @@ export const LinuxQqContactItemSchema = z.object({
 
 export const LinuxQqGroupItemSchema = z.object({
   name: z.string(),
+  qq: z.string().nullable(),
   category: z.string(),
   avatar: z.string().nullable(),
 })
@@ -233,6 +238,7 @@ export const LinuxQqOpenChatResponseSchema = z.object({
   opened: z.boolean(),
   target: z.string().nullable(),
   activeChat: z.string().nullable(),
+  activeChatQq: z.string().nullable(),
   candidates: z.array(z.string()),
 })
 
@@ -311,8 +317,10 @@ export const LinuxQqHistoryQuerySchema = z.object({
 export const LinuxQqHistoryResponseSchema = z.object({
   chatName: z.string().nullable(),
   selfName: z.string().nullable(),
+  selfQq: z.string().nullable(),
   chats: z.array(LinuxQqHistorySyncStateSchema),
   avatars: z.record(z.string(), z.string()),
+  peerQqs: z.record(z.string(), z.string()),
   total: z.number().int(),
   items: z.array(LinuxQqHistoryMessageSchema),
 })

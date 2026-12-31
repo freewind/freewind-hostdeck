@@ -169,7 +169,14 @@ export const QqTargetPicker = ({
                       size="md"
                     />
                     <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate font-medium">{opt.name}</span>
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate font-medium">{opt.name}</span>
+                        {opt.idLabel ? (
+                          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                            {opt.idLabel}
+                          </span>
+                        ) : null}
+                      </div>
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span className="truncate font-mono text-[11px] text-muted-foreground">
                           {buildTargetMeta(opt)}
@@ -259,6 +266,11 @@ export const QqTargetPicker = ({
                         <span className="truncate text-xs font-medium">
                           {item.name}
                         </span>
+                        {item.idLabel ? (
+                          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                            {item.idLabel}
+                          </span>
+                        ) : null}
                         {item.badge ? (
                           <Badge
                             variant={item.badgeVariant ?? "outline"}

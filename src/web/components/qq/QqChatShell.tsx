@@ -82,6 +82,11 @@ export const QqChatShell = ({
             <span className="truncate text-sm font-semibold">
               {identity.title}
             </span>
+            {identity.idLabel ? (
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                {identity.idLabel}
+              </span>
+            ) : null}
             {identity.statusLabel ? (
               <Badge
                 variant={identity.statusVariant ?? "outline"}
@@ -142,9 +147,16 @@ export const QqChatShell = ({
             size="md"
           />
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm leading-tight font-medium">
-              {chatHeader.target.name}
-            </span>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-sm leading-tight font-medium">
+                {chatHeader.target.name}
+              </span>
+              {chatHeader.target.idLabel ? (
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                  {chatHeader.target.idLabel}
+                </span>
+              ) : null}
+            </div>
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="truncate font-mono text-[11px] text-muted-foreground">
                 {chatHeader.subtitle ??

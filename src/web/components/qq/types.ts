@@ -11,6 +11,8 @@ export type QqBadgeVariant =
 
 export type QqIdentity = {
   title: string
+  /** 可选账号标识（如 QQ 号），紧跟标题后展示。 */
+  idLabel?: string | null
   subtitle?: string | null
   avatarUrl?: string | null
   avatarFallbackIcon?: ReactNode
@@ -26,6 +28,8 @@ export type QqTarget = {
   key: string
   kind: QqChatKind
   name: string
+  /** 可选账号/群号标识（如 QQ 号、群号），紧跟名称后展示。 */
+  idLabel?: string | null
   /** 可选副信息（如 QQ 号、群人数、分组名、在线状态）。 */
   meta?: string | null
   /** 下拉输入框显示与筛选用的完整文案，默认自动拼接。 */

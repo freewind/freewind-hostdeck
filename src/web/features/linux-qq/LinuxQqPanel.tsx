@@ -182,6 +182,7 @@ export const LinuxQqPanel = ({
 
   const sessionsData = sessionsQuery.data
   const selfName = sessionsData?.selfName ?? null
+  const selfQq = sessionsData?.selfQq ?? null
   const selfAvatar = sessionsData?.selfAvatar ?? null
   const activeRemoteChat = sessionsData?.activeChat ?? null
   const isOfflineArchive = !running || stage === "login"
@@ -200,9 +201,39 @@ export const LinuxQqPanel = ({
 
   const chatName = effectiveChat || historyQuery.data?.chatName || ""
   const resolvedSelfName = selfName || historyQuery.data?.selfName || null
+  const resolvedSelfQq = selfQq || historyQuery.data?.selfQq || null
   const syncStates = historyQuery.data?.chats ?? []
   const currentSyncState = syncStates.find((item) => item.chatName === chatName)
   const hasHistory = syncStates.length > 0
+
+  const peerQqMap = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const [label, qq] of Object.entries(
+      historyQuery.data?.peerQqs ?? {}
+    )) {
+      if (qq) map.set(label, qq)
+    }
+    if (sessionsData?.activeChat && sessionsData.activeChatQq) {
+      map.set(sessionsData.activeChat, sessionsData.activeChatQq)
+    }
+    for (const session of sessionsData?.sessions ?? []) {
+      if (session.qq) map.set(session.name, session.qq)
+    }
+    for (const friend of contactsQuery.data?.friends ?? []) {
+      if (friend.qq) map.set(friend.name, friend.qq)
+    }
+    for (const group of contactsQuery.data?.groups ?? []) {
+      if (group.qq) map.set(group.name, group.qq)
+    }
+    return map
+  }, [
+    contactsQuery.data?.friends,
+    contactsQuery.data?.groups,
+    historyQuery.data?.peerQqs,
+    sessionsData?.activeChat,
+    sessionsData?.activeChatQq,
+    sessionsData?.sessions,
+  ])
 
   const avatarMap = useMemo(() => {
     const map = new Map<string, string>()
@@ -245,6 +276,7 @@ export const LinuxQqPanel = ({
         key: friend.name,
         kind: "private",
         name: friend.name,
+        idLabel: friend.qq ?? peerQqMap.get(friend.name) ?? null,
         meta:
           [friend.category, friend.status].filter(Boolean).join(" · ") || null,
         avatarUrl: friend.avatar ?? avatarMap.get(friend.name) ?? null,
@@ -258,6 +290,7 @@ export const LinuxQqPanel = ({
         key: group.name,
         kind: "group",
         name: group.name,
+        idLabel: group.qq ?? peerQqMap.get(group.name) ?? null,
         meta: group.category || null,
         avatarUrl: group.avatar ?? avatarMap.get(group.name) ?? null,
       })
@@ -267,6 +300,7 @@ export const LinuxQqPanel = ({
         key: session.name,
         kind: "unknown",
         name: session.name,
+        idLabel: session.qq ?? peerQqMap.get(session.name) ?? null,
         meta: "最近会话",
         avatarUrl: session.avatar ?? avatarMap.get(session.name) ?? null,
         preview: session.preview || null,
@@ -279,6 +313,7 @@ export const LinuxQqPanel = ({
         key: name,
         kind: "unknown",
         name,
+        idLabel: peerQqMap.get(name) ?? null,
         meta: "搜索结果",
         avatarUrl: avatarMap.get(name) ?? null,
       })
@@ -288,6 +323,7 @@ export const LinuxQqPanel = ({
     avatarMap,
     contactsQuery.data?.friends,
     contactsQuery.data?.groups,
+    peerQqMap,
     remoteSearchMatches,
     selfName,
     sessionsData?.sessions,
@@ -302,6 +338,7 @@ export const LinuxQqPanel = ({
         key: session.name,
         kind: "unknown",
         name: session.name,
+        idLabel: session.qq ?? peerQqMap.get(session.name) ?? null,
         avatarUrl: session.avatar ?? avatarMap.get(session.name) ?? null,
         lastTime: session.lastTime || null,
         preview: session.preview || null,
@@ -315,6 +352,7 @@ export const LinuxQqPanel = ({
         key: chat.chatName,
         kind: "unknown",
         name: chat.chatName,
+        idLabel: peerQqMap.get(chat.chatName) ?? null,
         avatarUrl: avatarMap.get(chat.chatName) ?? null,
         preview: `已存 ${chat.totalCount} 条`,
         badge: "归档",
@@ -323,7 +361,7 @@ export const LinuxQqPanel = ({
       })
     }
     return items
-  }, [avatarMap, sessionsData?.sessions, syncStates])
+  }, [avatarMap, peerQqMap, sessionsData?.sessions, syncStates])
 
   const timelineMessages = useMemo<QqMessage[]>(() => {
     const archived = [...(historyQuery.data?.items ?? [])].reverse()
@@ -376,10 +414,11 @@ export const LinuxQqPanel = ({
       key: chatName,
       kind: "unknown",
       name: chatName,
+      idLabel: peerQqMap.get(chatName) ?? null,
       avatarUrl: avatarMap.get(chatName) ?? null,
       badge: isOfflineArchive ? "离线存档" : null,
     }
-  }, [avatarMap, chatName, dropdownOptions, isOfflineArchive])
+  }, [avatarMap, chatName, dropdownOptions, isOfflineArchive, peerQqMap])
 
   const handleRefreshSessions = async () => {
     const started = performance.now()
@@ -1046,6 +1085,7 @@ export const LinuxQqPanel = ({
         focused={focused}
         identity={{
           title,
+          idLabel: resolvedSelfQq,
           subtitle,
           avatarUrl: selfAvatar,
           avatarFallbackIcon: <Monitor className="size-4" />,

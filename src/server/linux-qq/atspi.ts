@@ -35,8 +35,10 @@ export type AtspiSessionItem = {
 export type AtspiSessionsPayload = {
   stage: "login" | "main" | "unknown"
   selfName: string | null
+  selfQq?: string | null
   selfAvatarRect: AtspiRect | null
   activeChat: string | null
+  activeChatQq?: string | null
   sessions: AtspiSessionItem[]
   timingsMs?: Record<string, number>
 }
@@ -72,6 +74,7 @@ export type AtspiOpenPayload = {
   opened: boolean
   target: string | null
   activeChat: string | null
+  activeChatQq?: string | null
   candidates: string[]
 }
 
@@ -117,6 +120,32 @@ export type LegacyHistoryRow = {
   sender: string
   content: string
   fingerprint: string
+}
+
+export const parsePeerQqFromTexts = (
+  texts: Array<{ role: string; text: string }>
+): string | null => {
+  const isQqDigits = (value: string) => /^\d{5,15}$/.test(value)
+  for (let i = 0; i < texts.length; i += 1) {
+    const item = texts[i]
+    if (!item) continue
+    if (item.role === "static" && item.text.trim() === "QQ") {
+      for (let j = i + 1; j < Math.min(i + 4, texts.length); j += 1) {
+        const next = texts[j]?.text.trim() ?? ""
+        if (isQqDigits(next)) return next
+      }
+    }
+  }
+  const hasGroupHome = texts.some(
+    (item) => item.role === "button" && item.text.trim() === "查看群主页"
+  )
+  if (hasGroupHome) {
+    for (const item of texts) {
+      const value = item.text.trim()
+      if (item.role === "static" && isQqDigits(value)) return value
+    }
+  }
+  return null
 }
 
 export const computeHistoryFingerprint = (input: {
@@ -1360,6 +1389,79 @@ def find_close_button(frame):
     )
 
 
+def read_self_qq():
+    login_dir = "/home/qq/.config/QQ/global/nt_data/Login"
+    try:
+        entries = os.listdir(login_dir)
+    except OSError:
+        return None
+    for entry in entries:
+        candidate = entry[1:] if entry.startswith(".") else entry
+        if candidate.isdigit() and 5 <= len(candidate) <= 15:
+            return candidate
+    return None
+
+
+def parse_peer_qq_from_texts(items):
+    for i, (role, text) in enumerate(items):
+        if role == "static" and text == "QQ":
+            for _, next_text in items[i + 1 : i + 4]:
+                if next_text.isdigit() and 5 <= len(next_text) <= 15:
+                    return next_text
+    if any(role == "button" and text == "查看群主页" for role, text in items):
+        for role, text in items:
+            if role == "static" and text.isdigit() and 5 <= len(text) <= 15:
+                return text
+    return None
+
+
+def collect_frame_role_texts(frame, max_depth=30):
+    items = []
+    for n in walk(frame, lambda _: True, max_depth=max_depth):
+        try:
+            role = n.getRoleName()
+            if role not in ("static", "button"):
+                continue
+            text = (n.name or "").strip()
+            if text:
+                items.append((role, text))
+        except Exception:
+            continue
+    return items
+
+
+def peek_peer_qq(app, main_frame):
+    btn = find_first(
+        main_frame,
+        lambda n: has_class(get_attrs(n), "chat-header__contact-name"),
+        max_depth=30,
+    )
+    if btn is None:
+        return None
+    before_qq_by_frame = {}
+    for i in range(app.childCount):
+        f = app.getChildAtIndex(i)
+        if f is None or f is main_frame:
+            continue
+        before_qq_by_frame[i] = parse_peer_qq_from_texts(collect_frame_role_texts(f))
+    try:
+        ensure_window_active(main_frame)
+        click_node_center(btn)
+        for _ in range(12):
+            time.sleep(0.08)
+            for i in range(app.childCount - 1, -1, -1):
+                f = app.getChildAtIndex(i)
+                if f is None or f is main_frame:
+                    continue
+                qq = parse_peer_qq_from_texts(collect_frame_role_texts(f))
+                if qq and qq != before_qq_by_frame.get(i):
+                    return qq
+        return None
+    finally:
+        xdotool_key("Escape")
+        time.sleep(0.08)
+
+
 def main():
     t_total = time.perf_counter()
     timings = {}
@@ -1388,8 +1490,10 @@ def main():
                 {
                     "stage": stage,
                     "selfName": None,
+                    "selfQq": None,
                     "selfAvatarRect": None,
                     "activeChat": None,
+                    "activeChatQq": None,
                     "sessions": [],
                     "timingsMs": timings,
                 }
@@ -1397,16 +1501,24 @@ def main():
             return
         t0 = time.perf_counter()
         self_name, self_avatar_rect = resolve_self_avatar(snap)
+        self_qq = read_self_qq()
         active_chat = resolve_active_chat(snap)
         sessions = read_sessions_from_box(snap["sessions_box"])
         timings["readSessionsMs"] = ms_since(t0)
+        active_chat_qq = None
+        if active_chat and bool(payload.get("peekActiveChatQq", False)):
+            t1 = time.perf_counter()
+            active_chat_qq = peek_peer_qq(app, main_frame)
+            timings["peekPeerQqMs"] = ms_since(t1)
         timings["pythonTotalMs"] = ms_since(t_total)
         emit(
             {
                 "stage": stage,
                 "selfName": self_name,
+                "selfQq": self_qq,
                 "selfAvatarRect": self_avatar_rect,
                 "activeChat": active_chat,
+                "activeChatQq": active_chat_qq,
                 "sessions": sessions,
                 "timingsMs": timings,
             }
@@ -1543,7 +1655,12 @@ def main():
         query = str(payload.get("query", "")).strip()
         if not query:
             fail("请输入要打开的联系人或群名称")
-        emit(open_chat(main_frame, query, snap))
+        result = open_chat(main_frame, query, snap)
+        active_chat_qq = None
+        if result.get("opened") and bool(payload.get("peekChatQq", False)):
+            active_chat_qq = peek_peer_qq(app, main_frame)
+        result["activeChatQq"] = active_chat_qq
+        emit(result)
         return
 
     if cmd == "send":

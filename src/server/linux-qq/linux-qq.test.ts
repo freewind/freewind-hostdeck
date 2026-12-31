@@ -21,6 +21,7 @@ import {
   indexMessagesOldestFirst,
   normalizeLiveMessages,
   normalizeModalMessages,
+  parsePeerQqFromTexts,
 } from "./atspi"
 import { cropPngRect, pngToDataUrl } from "./png-crop"
 import { LinuxQqStore } from "./store"
@@ -99,6 +100,41 @@ describe("LinuxQqStore", () => {
     })
     expect(store.getMeta("linux-qq-1").displayName).toBe("主号")
     expect(store.getMeta("linux-qq-1").selfName).toBe("任我行行行")
+    expect(store.getMeta("linux-qq-1").selfQq).toBe("")
+
+    store.setSelfQq("linux-qq-1", "3216245365")
+    expect(store.getMeta("linux-qq-1").selfQq).toBe("3216245365")
+
+    store.setPeerQq("linux-qq-1", "Freewind", "23246779")
+    store.setPeerQq("linux-qq-1", "AI武装程序员（1群）", "132569382")
+    expect(store.getPeerQqs("linux-qq-1").get("Freewind")).toBe("23246779")
+    expect(store.getPeerQqs("linux-qq-1").get("AI武装程序员（1群）")).toBe(
+      "132569382"
+    )
+  })
+
+  it("parses friend QQ and group numbers from AT-SPI profile card texts", () => {
+    expect(
+      parsePeerQqFromTexts([
+        { role: "button", text: "Freewind的头像" },
+        { role: "static", text: "QQ" },
+        { role: "static", text: "23246779" },
+      ])
+    ).toBe("23246779")
+    expect(
+      parsePeerQqFromTexts([
+        { role: "button", text: "AI武装程序员（1群）的头像" },
+        { role: "button", text: "查看群主页" },
+        { role: "static", text: "132569382" },
+        { role: "static", text: "(387人)" },
+      ])
+    ).toBe("132569382")
+    expect(
+      parsePeerQqFromTexts([
+        { role: "static", text: "QQ" },
+        { role: "static", text: "未填写" },
+      ])
+    ).toBeNull()
   })
 
   it("migrates legacy table without msg_id column and preserves existing rows", () => {

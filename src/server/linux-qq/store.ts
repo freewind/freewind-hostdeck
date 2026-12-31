@@ -15,6 +15,7 @@ const SCHEMA = `
     name TEXT PRIMARY KEY,
     display_name TEXT NOT NULL DEFAULT '',
     self_name TEXT NOT NULL DEFAULT '',
+    self_qq TEXT NOT NULL DEFAULT '',
     ai_persona_id TEXT NOT NULL DEFAULT '',
     ai_provider_id TEXT NOT NULL DEFAULT '',
     ai_model_id TEXT NOT NULL DEFAULT '',
@@ -59,12 +60,21 @@ const SCHEMA = `
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (instance_name, label)
   );
+
+  CREATE TABLE IF NOT EXISTS linux_qq_peers (
+    instance_name TEXT NOT NULL,
+    name TEXT NOT NULL,
+    qq TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (instance_name, name)
+  );
 `
 
 export type LinuxQqMetaRecord = {
   name: string
   displayName: string
   selfName: string
+  selfQq: string
   aiPersonaId: string
   aiProviderId: string
   aiModelId: string
@@ -77,6 +87,7 @@ const EMPTY_META = (name: string): LinuxQqMetaRecord => ({
   name,
   displayName: "",
   selfName: "",
+  selfQq: "",
   aiPersonaId: "",
   aiProviderId: "",
   aiModelId: "",
@@ -89,6 +100,7 @@ type RawRow = {
   name: string
   display_name: string
   self_name: string
+  self_qq: string
   ai_persona_id: string
   ai_provider_id: string
   ai_model_id: string
@@ -101,6 +113,7 @@ const toRecord = (row: RawRow): LinuxQqMetaRecord => ({
   name: row.name,
   displayName: row.display_name,
   selfName: row.self_name,
+  selfQq: row.self_qq,
   aiPersonaId: row.ai_persona_id,
   aiProviderId: row.ai_provider_id,
   aiModelId: row.ai_model_id,
@@ -128,6 +141,11 @@ export class LinuxQqStore {
     if (!columns.some((col) => col.name === "self_name")) {
       this.db.exec(
         "ALTER TABLE linux_qq_instances ADD COLUMN self_name TEXT NOT NULL DEFAULT '';"
+      )
+    }
+    if (!columns.some((col) => col.name === "self_qq")) {
+      this.db.exec(
+        "ALTER TABLE linux_qq_instances ADD COLUMN self_qq TEXT NOT NULL DEFAULT '';"
       )
     }
   }
@@ -207,6 +225,48 @@ export class LinuxQqStore {
            updated_at = excluded.updated_at`
       )
       .run(name, trimmed, now)
+  }
+
+  setSelfQq(name: string, selfQq: string): void {
+    const trimmed = selfQq.trim()
+    if (!trimmed) return
+    const now = Date.now()
+    this.db
+      .prepare(
+        `INSERT INTO linux_qq_instances (name, self_qq, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(name) DO UPDATE SET
+           self_qq = excluded.self_qq,
+           updated_at = excluded.updated_at`
+      )
+      .run(name, trimmed, now)
+  }
+
+  getPeerQqs(instanceName: string): Map<string, string> {
+    const rows = this.db
+      .prepare("SELECT name, qq FROM linux_qq_peers WHERE instance_name = ?")
+      .all(instanceName) as Array<{ name: string; qq: string }>
+    const map = new Map<string, string>()
+    for (const row of rows) {
+      if (row.qq) map.set(row.name, row.qq)
+    }
+    return map
+  }
+
+  setPeerQq(instanceName: string, name: string, qq: string): void {
+    const cleanName = name.trim()
+    const cleanQq = qq.trim()
+    if (!cleanName || !cleanQq) return
+    const now = Date.now()
+    this.db
+      .prepare(
+        `INSERT INTO linux_qq_peers (instance_name, name, qq, updated_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(instance_name, name) DO UPDATE SET
+           qq = excluded.qq,
+           updated_at = excluded.updated_at`
+      )
+      .run(instanceName, cleanName, cleanQq, now)
   }
 
   deleteMeta(name: string): void {

@@ -78,6 +78,7 @@ const ATSPI_TIMEOUT_MS = 25_000
 const ATSPI_SYNC_TIMEOUT_MS = 180_000
 const ANOMALY_SCREEN_TIMEOUT_MS = 3_000
 const ANOMALY_REPORT_COOLDOWN_MS = 30_000
+const PEER_QQ_PEEK_COOLDOWN_MS = 60_000
 const AI_TIMEOUT_MS = 60_000
 const AVATAR_TTL_MS = 10 * 60 * 1000
 const ATSPI_DBUS_ADDR = "unix:path=/home/qq/.run/bus"
@@ -94,6 +95,9 @@ const LOG_BUDGET_MS = {
 
 /** 按「实例名:事件」节流异常截图上报，避免轮询故障实例时刷爆 LogDuck。 */
 const lastAnomalyReportAt = new Map<string, number>()
+
+/** 按「实例名:会话名」节流名片弹窗读取，避免无法识别的会话反复点击弹窗。 */
+const lastPeerQqPeekAt = new Map<string, number>()
 
 const describeErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -1036,6 +1040,7 @@ export const listLinuxQqSessions = async (
   return runExclusive(name, async () => {
     const started = performance.now()
     await ensureRunning(name)
+    const peerQqs = store.getPeerQqs(name)
     let res: AtspiSessionsPayload
     try {
       res = await dockerExecAtspi<AtspiSessionsPayload>(name, "sessions", {})
@@ -1062,6 +1067,42 @@ export const listLinuxQqSessions = async (
 
     if (res.selfName) {
       store.setSelfName(name, res.selfName)
+    }
+    if (res.selfQq) {
+      store.setSelfQq(name, res.selfQq)
+    }
+    let activeChatQq = res.activeChat
+      ? (peerQqs.get(res.activeChat) ?? null)
+      : null
+    if (res.stage === "main" && res.activeChat && !activeChatQq) {
+      const peekKey = `${name}:${res.activeChat}`
+      const nowMs = Date.now()
+      const prevPeek = lastPeerQqPeekAt.get(peekKey) ?? 0
+      if (nowMs - prevPeek >= PEER_QQ_PEEK_COOLDOWN_MS) {
+        lastPeerQqPeekAt.set(peekKey, nowMs)
+        try {
+          const peekRes = await dockerExecAtspi<AtspiSessionsPayload>(
+            name,
+            "sessions",
+            { peekActiveChatQq: true }
+          )
+          if (peekRes.activeChatQq) {
+            store.setPeerQq(name, res.activeChat, peekRes.activeChatQq)
+            peerQqs.set(res.activeChat, peekRes.activeChatQq)
+            activeChatQq = peekRes.activeChatQq
+          }
+        } catch (error) {
+          logduck.warn("linux_qq_peer_qq_peek", {
+            tag: "linux-qq",
+            ...(traceId ? { traceId } : {}),
+            extra: {
+              instance: name,
+              chat: res.activeChat,
+              error: describeErrorMessage(error),
+            },
+          })
+        }
+      }
     }
     const avatarMap = store.getAvatars(name)
     const now = Date.now()
@@ -1155,12 +1196,15 @@ export const listLinuxQqSessions = async (
       sampledAt: Date.now(),
       stage: res.stage,
       selfName: res.selfName ?? null,
+      selfQq: res.selfQq ?? (store.getMeta(name).selfQq || null),
       selfAvatar: res.selfName
         ? (avatarMap.get(res.selfName)?.dataUrl ?? null)
         : null,
       activeChat: res.activeChat,
+      activeChatQq,
       sessions: res.sessions.map((item) => ({
         name: item.name,
+        qq: peerQqs.get(item.name) ?? null,
         lastTime: item.lastTime,
         preview: item.preview,
         avatar: avatarMap.get(item.name)?.dataUrl ?? null,
@@ -1294,17 +1338,20 @@ export const listLinuxQqContacts = async (
       },
     })
 
+    const peerQqs = store.getPeerQqs(name)
     return {
       sampledAt: Date.now(),
       stage: res.stage,
       friends: res.friends.map((item) => ({
         name: item.name,
+        qq: peerQqs.get(item.name) ?? null,
         category: item.category,
         status: item.status,
         avatar: avatarMap.get(item.name)?.dataUrl ?? null,
       })),
       groups: res.groups.map((item) => ({
         name: item.name,
+        qq: peerQqs.get(item.name) ?? null,
         category: item.category,
         avatar: avatarMap.get(item.name)?.dataUrl ?? null,
       })),
@@ -1361,16 +1408,26 @@ export const searchLinuxQqContacts = async (
 
 export const openLinuxQqChat = async (
   name: string,
-  body: LinuxQqOpenChatBody
+  body: LinuxQqOpenChatBody,
+  store: LinuxQqStore = getLinuxQqStore()
 ): Promise<LinuxQqOpenChatResponse> => {
   const traceId = currentTraceId()
   return runExclusive(name, async () => {
     const started = performance.now()
     await ensureRunning(name)
+    const peerQqs = store.getPeerQqs(name)
+    const shouldPeek = !peerQqs.has(body.query)
     try {
       const res = await dockerExecAtspi<AtspiOpenPayload>(name, "open", {
         query: body.query,
+        peekChatQq: shouldPeek,
       })
+      const resolvedName = res.activeChat || res.target || body.query
+      let activeChatQq = res.activeChatQq ?? peerQqs.get(resolvedName) ?? null
+      if (res.opened && res.activeChatQq && resolvedName) {
+        store.setPeerQq(name, resolvedName, res.activeChatQq)
+        activeChatQq = res.activeChatQq
+      }
       const durationMs = Math.round(performance.now() - started)
       if (!res.opened) {
         await reportLinuxQqAnomaly({
@@ -1401,7 +1458,13 @@ export const openLinuxQqChat = async (
           },
         })
       }
-      return res
+      return {
+        opened: res.opened,
+        target: res.target,
+        activeChat: res.activeChat,
+        activeChatQq,
+        candidates: res.candidates,
+      }
     } catch (error) {
       await reportLinuxQqAnomaly({
         name,
@@ -1694,11 +1757,17 @@ export const listLinuxQqHistory = async (
   for (const [label, entry] of avatarRows) {
     avatars[label] = entry.dataUrl
   }
+  const peerQqs: Record<string, string> = {}
+  for (const [label, qq] of store.getPeerQqs(name)) {
+    peerQqs[label] = qq
+  }
   return {
     chatName: effectiveChat,
     selfName: meta.selfName || null,
+    selfQq: meta.selfQq || null,
     chats,
     avatars,
+    peerQqs,
     total: result.total,
     items: result.items,
   }
