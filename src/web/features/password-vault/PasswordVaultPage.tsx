@@ -47,6 +47,7 @@ import {
 } from "@shared/client-api"
 import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import {
@@ -608,9 +609,12 @@ export const PasswordVaultPage = () => {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate font-medium">
-                            {host.name}
-                          </span>
+                          <HostDisplay
+                            hostId={host.id}
+                            name={host.name}
+                            isLocal={host.isLocal}
+                            nameClassName="truncate font-medium"
+                          />
                           <Badge variant="outline" className="shrink-0">
                             {host.isLocal ? "本机" : "远程"}
                           </Badge>

@@ -46,7 +46,6 @@ import type {
 } from "@shared/hosts"
 import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
 import { ExpiryDatePicker } from "@web/components/custom/ExpiryDatePicker"
-import { HostIcon } from "@web/components/custom/HostIcon"
 import { HostIconPicker } from "@web/components/custom/HostIconPicker"
 import { HostNetworkKindPicker } from "@web/components/custom/HostNetworkKindPicker"
 import { useEditorKeymapStore } from "@web/hooks/use-editor-keymap"
@@ -62,6 +61,7 @@ import {
 } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { toast } from "sonner"
+import { HostDisplay } from "./HostDisplay"
 import {
   HostFormDialog,
   type HostFormInitialValue,
@@ -343,11 +343,14 @@ export const HostSettingsPage = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2 text-base">
-              <HostIcon
+              <HostDisplay
+                hostId="local"
+                name={local.displayName}
                 icon={local.icon}
                 iconColor={local.iconColor}
                 isLocal
-                className="size-4 shrink-0"
+                hideName
+                iconClassName="size-4 shrink-0"
               />
               {selectedRemote ? "控制端" : "本机"}监听与局域网地址（
               {local.displayName}）
@@ -504,10 +507,14 @@ export const HostSettingsPage = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="space-y-1">
                     <CardTitle className="flex items-center gap-2 text-base">
-                      <HostIcon
+                      <HostDisplay
+                        hostId={selectedRemote.id}
+                        name={selectedRemote.name}
                         icon={selectedRemote.icon}
                         iconColor={selectedRemote.iconColor}
-                        className="size-4 shrink-0"
+                        isLocal={false}
+                        hideName
+                        iconClassName="size-4 shrink-0"
                       />
                       当前选中主机：{selectedRemote.name}
                       <Badge variant="secondary">远程</Badge>
@@ -764,12 +771,17 @@ export const HostSettingsPage = ({
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <HostIcon
+                            <HostDisplay
+                              hostId={item.id}
+                              name={item.name}
                               icon={item.icon}
                               iconColor={item.iconColor}
-                              className="size-4 shrink-0"
+                              isLocal={false}
+                              offline={probe ? !probe.reachable : undefined}
+                              className="inline-flex min-w-0 items-center gap-2"
+                              iconClassName="size-4 shrink-0"
+                              nameClassName="font-medium"
                             />
-                            <span className="font-medium">{item.name}</span>
                             {selectedRemote?.id === item.id ? (
                               <Badge variant="secondary">当前选中</Badge>
                             ) : null}

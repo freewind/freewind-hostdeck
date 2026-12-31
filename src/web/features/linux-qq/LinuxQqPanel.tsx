@@ -22,6 +22,7 @@ import {
   type QqTarget,
   QqTargetPicker,
 } from "@web/components/qq"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import {
   CheckCircle2,
   ChevronDown,
@@ -1051,6 +1052,13 @@ export const LinuxQqPanel = ({
           statusLabel,
           statusVariant,
           hostLabel: hostLabel ?? null,
+          hostNode: hostLabel ? (
+            <HostDisplay
+              hostId={hostId}
+              name={hostLabel}
+              iconClassName="size-3 shrink-0"
+            />
+          ) : undefined,
         }}
         headerBadgesSlot={headerSlot}
         headerActions={headerActions}

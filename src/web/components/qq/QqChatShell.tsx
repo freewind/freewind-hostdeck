@@ -3,7 +3,7 @@ import { Button } from "@freewind-ui/primitives/button"
 import { Card, CardContent } from "@freewind-ui/primitives/card"
 import { Separator } from "@freewind-ui/primitives/separator"
 import { cn } from "@web/lib/utils"
-import { ArrowLeft, Server } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 import type { ReactNode, Ref } from "react"
 import { QqAvatar } from "./QqAvatar"
 import type { QqIdentity, QqTarget } from "./types"
@@ -104,11 +104,14 @@ export const QqChatShell = ({
         ) : null}
       </div>
 
-      {identity.hostLabel || headerBadgesSlot ? (
+      {identity.hostNode || identity.hostLabel || headerBadgesSlot ? (
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {identity.hostLabel ? (
+          {identity.hostNode ? (
+            <Badge variant="outline" className="max-w-full shrink-0 truncate">
+              {identity.hostNode}
+            </Badge>
+          ) : identity.hostLabel ? (
             <Badge variant="outline" className="shrink-0">
-              <Server className="size-3" />
               {identity.hostLabel}
             </Badge>
           ) : null}

@@ -35,6 +35,7 @@ import type {
   WireguardTopologyNode,
 } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import {
   Cable,
   Laptop,
@@ -729,8 +730,15 @@ export const TopologyCard = ({
             <AlertDescription>
               <ul className="mt-1 space-y-1 text-xs">
                 {data.unreachableHosts.map((host) => (
-                  <li key={host.id} className="flex flex-wrap gap-x-2">
-                    <span className="font-medium">{host.name}</span>
+                  <li
+                    key={host.id}
+                    className="flex flex-wrap items-center gap-x-2"
+                  >
+                    <HostDisplay
+                      hostId={host.id}
+                      name={host.name}
+                      nameClassName="font-medium"
+                    />
                     <span className="font-mono text-muted-foreground">
                       {host.hostAddress}
                     </span>

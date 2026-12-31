@@ -59,6 +59,7 @@ import {
   useAndroidQqStatus,
 } from "@web/features/android-qq/queries"
 import { dockerKeys } from "@web/features/docker/queries"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import { useHostsQuery, useHostsStatusQuery } from "@web/features/hosts/queries"
 import { LinuxQqPanel } from "@web/features/linux-qq/LinuxQqPanel"
 import { linuxQqKeys } from "@web/features/linux-qq/queries"
@@ -72,7 +73,6 @@ import {
   FolderPlus,
   Monitor,
   Plus,
-  Server,
   Smartphone,
   Sparkles,
   Trash2,
@@ -176,8 +176,13 @@ type DiscoveryTreeRow = TreeTableRowMeta &
     | {
         rowKind: "group"
         groupKey: string
+        hostId: string | null
         label: string
         address: string | null
+        icon: string | null
+        iconColor: string | null
+        isLocal: boolean
+        reachable: boolean | null
         isAndroidGroup: boolean
         itemCount: number
       }
@@ -467,6 +472,9 @@ export const GlobalGroupStagePage = () => {
       id: LOCAL_HOST_ID,
       name: hostsQuery.data?.local.displayName || "本机",
       host: hostsQuery.data?.local.primaryIp ?? null,
+      icon: hostsQuery.data?.local.icon ?? null,
+      iconColor: hostsQuery.data?.local.iconColor ?? null,
+      isLocal: true,
       reachable: true as boolean | null,
     }
     const statusById = new Map(
@@ -483,6 +491,9 @@ export const GlobalGroupStagePage = () => {
         id: item.id,
         name: item.name,
         host: item.host,
+        icon: item.icon,
+        iconColor: item.iconColor,
+        isLocal: false,
         reachable: statusById.get(item.id)?.reachable ?? null,
       }))
     return [localHost, ...remoteHosts]
@@ -761,8 +772,13 @@ export const GlobalGroupStagePage = () => {
     )
     const groups: {
       key: string
+      hostId: string | null
       label: string
       address: string | null
+      icon: string | null
+      iconColor: string | null
+      isLocal: boolean
+      reachable: boolean | null
       isAndroidGroup: boolean
       rows: (
         | {
@@ -791,8 +807,13 @@ export const GlobalGroupStagePage = () => {
       if (!botGroup && !linuxQqGroup) continue
       groups.push({
         key: `host:${host.id}`,
+        hostId: host.id,
         label: host.name,
         address: host.host,
+        icon: host.icon,
+        iconColor: host.iconColor,
+        isLocal: host.isLocal,
+        reachable: host.reachable,
         isAndroidGroup: false,
         rows: [
           ...(botGroup
@@ -818,8 +839,13 @@ export const GlobalGroupStagePage = () => {
     if (discoveredAndroids.length > 0) {
       groups.push({
         key: "android-adb",
+        hostId: null,
         label: "真机 / Android 设备",
         address: null,
+        icon: null,
+        iconColor: null,
+        isLocal: false,
+        reachable: null,
         isAndroidGroup: true,
         rows: discoveredAndroids.map((dev) => ({
           id: makeAndroidSlotId(dev.serial),
@@ -858,8 +884,13 @@ export const GlobalGroupStagePage = () => {
       className: "bg-muted/35 hover:bg-muted/50",
       rowKind: "group",
       groupKey: group.key,
+      hostId: group.hostId,
       label: group.label,
       address: group.address,
+      icon: group.icon,
+      iconColor: group.iconColor,
+      isLocal: group.isLocal,
+      reachable: group.reachable,
       isAndroidGroup: group.isAndroidGroup,
       itemCount: group.rows.length,
     })
@@ -909,11 +940,22 @@ export const GlobalGroupStagePage = () => {
           return (
             <div className="flex min-w-0 items-center gap-2">
               {row.isAndroidGroup ? (
-                <Smartphone className="size-3.5 shrink-0 text-muted-foreground" />
+                <>
+                  <Smartphone className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate font-medium">{row.label}</span>
+                </>
               ) : (
-                <Server className="size-3.5 shrink-0 text-muted-foreground" />
+                <HostDisplay
+                  hostId={row.hostId}
+                  name={row.label}
+                  icon={row.icon}
+                  iconColor={row.iconColor}
+                  isLocal={row.isLocal}
+                  offline={row.reachable === false}
+                  className="inline-flex min-w-0 items-center gap-2"
+                  nameClassName="truncate font-medium"
+                />
               )}
-              <span className="truncate font-medium">{row.label}</span>
               {row.address ? (
                 <span className="truncate font-mono text-xs text-muted-foreground">
                   {row.address}
@@ -1134,8 +1176,11 @@ export const GlobalGroupStagePage = () => {
               {discoveredBots.map((group) => (
                 <DropdownMenuGroup key={group.hostId}>
                   <DropdownMenuLabel className="flex items-center gap-1.5">
-                    <Server className="size-3" />
-                    <span className="truncate">{group.hostLabel}</span>
+                    <HostDisplay
+                      hostId={group.hostId}
+                      name={group.hostLabel}
+                      iconClassName="size-3 shrink-0"
+                    />
                   </DropdownMenuLabel>
                   {group.instances.map((inst) => {
                     const id = makeNapcatSlotId(group.hostId, inst.name)
@@ -1172,9 +1217,13 @@ export const GlobalGroupStagePage = () => {
               {discoveredLinuxQqs.map((group) => (
                 <DropdownMenuGroup key={`linux-qq:${group.hostId}`}>
                   <DropdownMenuLabel className="flex items-center gap-1.5">
-                    <Monitor className="size-3" />
-                    <span className="truncate">
-                      {group.hostLabel} · Linux QQ
+                    <HostDisplay
+                      hostId={group.hostId}
+                      name={group.hostLabel}
+                      iconClassName="size-3 shrink-0"
+                    />
+                    <span className="shrink-0 text-muted-foreground">
+                      · Linux QQ
                     </span>
                   </DropdownMenuLabel>
                   {group.instances.map((inst) => {

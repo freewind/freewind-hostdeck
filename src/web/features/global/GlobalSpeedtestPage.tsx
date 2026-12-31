@@ -27,7 +27,7 @@ import {
   LOCAL_HOST_ID,
   sortByHostOrder,
 } from "@shared/hosts"
-import { HostIcon } from "@web/components/custom/HostIcon"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { Activity, ArrowLeftRight, Gauge, Square, Trash2 } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
@@ -596,20 +596,16 @@ export const GlobalSpeedtestPage = () => {
                             className="min-w-24 text-center"
                           >
                             <div className="flex flex-col items-center gap-1 py-0.5">
-                              <div className="flex items-center gap-1">
-                                <HostIcon
-                                  icon={colHost.icon}
-                                  iconColor={colHost.iconColor}
-                                  isLocal={colHost.isLocal}
-                                  className="size-3.5 shrink-0"
-                                />
-                                <span
-                                  className="text-xs font-medium whitespace-nowrap"
-                                  title={colHost.address}
-                                >
-                                  {colHost.name}
-                                </span>
-                              </div>
+                              <HostDisplay
+                                hostId={colHost.id}
+                                name={colHost.name}
+                                icon={colHost.icon}
+                                iconColor={colHost.iconColor}
+                                isLocal={colHost.isLocal}
+                                className="inline-flex items-center gap-1"
+                                nameClassName="text-xs font-medium whitespace-nowrap"
+                                title={colHost.address}
+                              />
                               <Checkbox
                                 checked={colState.checked}
                                 indeterminate={colState.indeterminate}
@@ -649,11 +645,14 @@ export const GlobalSpeedtestPage = () => {
                                   )
                                 }
                               />
-                              <HostIcon
+                              <HostDisplay
+                                hostId={rowHost.id}
+                                name={rowHost.name}
                                 icon={rowHost.icon}
                                 iconColor={rowHost.iconColor}
                                 isLocal={rowHost.isLocal}
-                                className="size-4 shrink-0"
+                                hideName
+                                iconClassName="size-4 shrink-0"
                               />
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1 text-xs font-medium whitespace-nowrap">
@@ -831,21 +830,25 @@ export const GlobalSpeedtestPage = () => {
                         >
                           <TableCell>
                             <div className="flex items-center gap-2 text-sm font-medium whitespace-nowrap">
-                              <HostIcon
+                              <HostDisplay
+                                hostId={item.sourceHostId}
+                                name={item.sourceName}
                                 icon={src?.icon}
                                 iconColor={src?.iconColor}
                                 isLocal={src?.isLocal}
-                                className="size-4 shrink-0"
+                                className="inline-flex items-center gap-2"
+                                iconClassName="size-4 shrink-0"
                               />
-                              <span>{item.sourceName}</span>
                               <ArrowLeftRight className="size-3.5 shrink-0 text-muted-foreground" />
-                              <HostIcon
+                              <HostDisplay
+                                hostId={item.targetHostId}
+                                name={item.targetName}
                                 icon={dst?.icon}
                                 iconColor={dst?.iconColor}
                                 isLocal={dst?.isLocal}
-                                className="size-4 shrink-0"
+                                className="inline-flex items-center gap-2"
+                                iconClassName="size-4 shrink-0"
                               />
-                              <span>{item.targetName}</span>
                             </div>
                           </TableCell>
                           <TableCell className="whitespace-nowrap">
@@ -898,21 +901,25 @@ export const GlobalSpeedtestPage = () => {
                       <TableRow className="bg-muted/30">
                         <TableCell>
                           <div className="flex items-center gap-2 text-sm font-medium whitespace-nowrap">
-                            <HostIcon
+                            <HostDisplay
+                              hostId={currentPair.source.id}
+                              name={currentPair.source.name}
                               icon={currentPair.source.icon}
                               iconColor={currentPair.source.iconColor}
                               isLocal={currentPair.source.isLocal}
-                              className="size-4 shrink-0"
+                              className="inline-flex items-center gap-2"
+                              iconClassName="size-4 shrink-0"
                             />
-                            <span>{currentPair.source.name}</span>
                             <ArrowLeftRight className="size-3.5 shrink-0 text-muted-foreground" />
-                            <HostIcon
+                            <HostDisplay
+                              hostId={currentPair.target.id}
+                              name={currentPair.target.name}
                               icon={currentPair.target.icon}
                               iconColor={currentPair.target.iconColor}
                               isLocal={currentPair.target.isLocal}
-                              className="size-4 shrink-0"
+                              className="inline-flex items-center gap-2"
+                              iconClassName="size-4 shrink-0"
                             />
-                            <span>{currentPair.target.name}</span>
                           </div>
                         </TableCell>
                         <TableCell

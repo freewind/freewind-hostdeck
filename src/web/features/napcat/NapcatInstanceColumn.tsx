@@ -56,6 +56,7 @@ import { describeError } from "@shared/format"
 import { buildHostFeatureHref, LOCAL_HOST_ID } from "@shared/hosts"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
 import { QqAvatar, type QqTarget, QqTargetPicker } from "@web/components/qq"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import {
   resolveLoopbackHostUrl,
   useResolveActiveHostUrl,
@@ -817,8 +818,11 @@ export const NapcatInstanceColumn = ({
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {hostLabel ? (
               <Badge variant="outline" className="max-w-full truncate">
-                <Server className="size-3 shrink-0" />
-                <span className="truncate">{hostLabel}</span>
+                <HostDisplay
+                  hostId={effectiveHostId}
+                  name={hostLabel}
+                  iconClassName="size-3 shrink-0"
+                />
               </Badge>
             ) : null}
             {headerSlot}

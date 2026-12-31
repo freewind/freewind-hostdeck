@@ -31,6 +31,7 @@ import {
 } from "@shared/api-contract"
 import { describeError } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import { FolderOpen, Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { DirectoryPickerDialog } from "./DirectoryPickerDialog"
@@ -283,12 +284,27 @@ const SpaceFormBody = ({
                     }}
                   >
                     <SelectTrigger id="sync-source-host">
-                      <SelectValue>{hostNameOf(sourceHostId)}</SelectValue>
+                      <SelectValue>
+                        <HostDisplay
+                          hostId={sourceHostId}
+                          name={hostNameOf(sourceHostId)}
+                        />
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {hosts.map((host) => (
                         <SelectItem key={host.id} value={host.id}>
-                          {host.name}（{host.subtitle}）
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <HostDisplay
+                              hostId={host.id}
+                              name={host.name}
+                              isLocal={host.isLocal}
+                              className="contents"
+                            />
+                            <span className="truncate text-muted-foreground">
+                              （{host.subtitle}）
+                            </span>
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -455,13 +471,21 @@ const SpaceFormBody = ({
                                 aria-label={`目标目录 ${index + 1} 主机`}
                               >
                                 <SelectValue>
-                                  {hostNameOf(target.hostId)}
+                                  <HostDisplay
+                                    hostId={target.hostId}
+                                    name={hostNameOf(target.hostId)}
+                                  />
                                 </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
                                 {hosts.map((host) => (
                                   <SelectItem key={host.id} value={host.id}>
-                                    {host.name}
+                                    <HostDisplay
+                                      hostId={host.id}
+                                      name={host.name}
+                                      isLocal={host.isLocal}
+                                      className="contents"
+                                    />
                                   </SelectItem>
                                 ))}
                               </SelectContent>

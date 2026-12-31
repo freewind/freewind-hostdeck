@@ -11,6 +11,7 @@ import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { FileSyncRunStatus, FileSyncSpace } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import { useFileSyncRunsQuery } from "./queries"
 
 type SyncRunsSheetProps = {
@@ -125,9 +126,15 @@ export const SyncRunsSheet = ({ space, onOpenChange }: SyncRunsSheetProps) => {
                             className="flex flex-col gap-1 text-xs"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-1.5">
-                              <span className="min-w-0 truncate font-medium">
-                                {target.hostName} ·{" "}
-                                <span className="font-mono font-normal text-muted-foreground">
+                              <span className="inline-flex min-w-0 items-center gap-1 font-medium">
+                                <HostDisplay
+                                  hostId={target.hostId}
+                                  name={target.hostName}
+                                />
+                                <span className="shrink-0 text-muted-foreground">
+                                  ·
+                                </span>
+                                <span className="truncate font-mono font-normal text-muted-foreground">
                                   {target.targetPath}
                                 </span>
                               </span>

@@ -33,15 +33,14 @@ import {
   UploadProgressBar,
   type UploadProgressState,
 } from "@web/components/custom/UploadProgressBar"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import {
   ClipboardPaste,
   Copy,
   Download,
   FolderOpen,
-  Laptop,
   Pencil,
   Scissors,
-  Server,
   Trash2,
   X,
 } from "lucide-react"
@@ -546,12 +545,12 @@ export const FileHostPane = ({
   const hostSelector =
     hostOptions.length <= 1 ? (
       <div className="flex min-w-0 items-center gap-1.5 px-1.5 text-xs font-medium">
-        {hostMeta.isLocal ? (
-          <Laptop className="size-3 shrink-0 text-muted-foreground" />
-        ) : (
-          <Server className="size-3 shrink-0 text-muted-foreground" />
-        )}
-        <span className="truncate">{hostMeta.name}</span>
+        <HostDisplay
+          hostId={hostMeta.id}
+          name={hostMeta.name}
+          isLocal={hostMeta.isLocal}
+          iconClassName="size-3 shrink-0"
+        />
       </div>
     ) : (
       <div className="w-36 min-w-0">
@@ -566,27 +565,25 @@ export const FileHostPane = ({
         >
           <SelectTrigger aria-label="选择窗格主机" className="w-full text-xs">
             <SelectValue>
-              <span className="flex min-w-0 items-center gap-1.5">
-                {hostMeta.isLocal ? (
-                  <Laptop className="size-3 shrink-0" />
-                ) : (
-                  <Server className="size-3 shrink-0" />
-                )}
-                <span className="truncate">{hostMeta.name}</span>
-              </span>
+              <HostDisplay
+                hostId={hostMeta.id}
+                name={hostMeta.name}
+                isLocal={hostMeta.isLocal}
+                className="flex min-w-0 items-center gap-1.5"
+                iconClassName="size-3 shrink-0"
+              />
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
             {hostOptions.map((item) => (
               <SelectItem key={item.id} value={item.id}>
-                <span className="flex items-center gap-1.5">
-                  {item.isLocal ? (
-                    <Laptop className="size-3 shrink-0" />
-                  ) : (
-                    <Server className="size-3 shrink-0" />
-                  )}
-                  <span className="truncate">{item.name}</span>
-                </span>
+                <HostDisplay
+                  hostId={item.id}
+                  name={item.name}
+                  isLocal={item.isLocal}
+                  className="flex items-center gap-1.5"
+                  iconClassName="size-3 shrink-0"
+                />
               </SelectItem>
             ))}
           </SelectContent>

@@ -17,6 +17,8 @@ export type QqIdentity = {
   statusLabel?: string | null
   statusVariant?: QqBadgeVariant
   hostLabel?: string | null
+  /** 自定义主机标识节点（用于复用 HostDisplay 等包含图标/离线态的组件）。 */
+  hostNode?: ReactNode
 }
 
 export type QqTarget = {

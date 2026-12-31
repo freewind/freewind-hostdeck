@@ -33,6 +33,7 @@ import {
 } from "@freewind-ui/primitives/empty"
 import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { FEATURE_LABELS, type FeatureKey } from "@shared/features"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -127,7 +128,13 @@ export const GlobalAlertsPage = ({
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <Badge variant={badge.variant}>{badge.label}</Badge>
-                            <Badge variant="outline">{alert.hostName}</Badge>
+                            <Badge variant="outline">
+                              <HostDisplay
+                                hostId={alert.hostId}
+                                name={alert.hostName}
+                                iconClassName="size-3 shrink-0"
+                              />
+                            </Badge>
                             <span className="text-sm font-medium">
                               {alert.title}
                             </span>

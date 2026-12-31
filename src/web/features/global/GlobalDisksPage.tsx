@@ -12,7 +12,7 @@ import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalHostDisk, GlobalHostSnapshot } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { formatBytes } from "@shared/format"
-import { HostIcon } from "@web/components/custom/HostIcon"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import { ArrowUpRight, HardDrive, TriangleAlert } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
@@ -301,16 +301,15 @@ export const GlobalDisksPage = ({
                         className={`${MATRIX_COL_TH_CLASS} min-w-52`}
                       >
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
-                          <HostIcon
+                          <HostDisplay
+                            hostId={host.id}
+                            name={host.name}
                             icon={host.icon}
                             iconColor={host.iconColor}
                             isLocal={host.isLocal}
                             offline={!host.reachable}
-                            className="size-3.5 shrink-0"
+                            nameClassName="font-semibold text-foreground"
                           />
-                          <span className="font-semibold text-foreground">
-                            {host.name}
-                          </span>
                           {host.isLocal ? (
                             <Badge
                               variant="secondary"

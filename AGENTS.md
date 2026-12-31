@@ -166,6 +166,14 @@ src/
 - **安装方式**：通过 shadcn 兼容 registry 复制源码到 `web/components/agent-elements/`，例如 `npx shadcn@latest add https://agent-elements.21st.dev/r/agent-chat.json`。
 - **与 shadcn 源码禁改规则一致**：Agent Elements 组件源码同样禁止手制、复制改造或内部补丁；允许公开 `className` 与业务层组合。
 
+### 7.2 主机展示统一复用
+
+- **业务页面展示 HostDeck 主机时，统一使用 `HostDisplay`（`@web/features/hosts/HostDisplay`）**：图标、自定义颜色、离线置灰红点角标、名称与 Android 后缀图标全部由它统一渲染。
+- **公共层组件（`src/web/components/` 下不得反向依赖 `features/`）使用纯展示的 `HostLabel`（`@web/components/custom/HostLabel`）**，或暴露 `hostNode` 等插槽由业务层传入 `HostDisplay`。
+- **禁止散写** `<Server />` / `<Laptop />` + 主机名、直接用 `HostIcon` 手拼主机文字、纯文本渲染主机名，或硬编码覆盖 Android 图标；仅非 HostDeck 主机（如未匹配主机的纯 ADB 设备、ARP 邻居设备、网关区分图标）例外。
+- `HostDisplay` 由根层 `HostDisplayProvider` 注入 `hosts` 概览与轻量状态探测结果（同时覆盖全局页与单机 `scopedQueryClient` 页面）；调用方已有更实时的字段（如 `reachable`、`name`）时显式传入覆盖，缺省仅在明确 `reachable === false` 时标离线。
+- `HostIcon`（`@web/components/custom/HostIcon`）是图标与离线角标的唯一底层实现，除 `HostLabel`、`HostIconPicker` 及测试外，业务页不再直接引用它展示主机。
+
 ## 八、手机默认、桌面增强与 PWA
 
 ### 8.1 响应式集中管理

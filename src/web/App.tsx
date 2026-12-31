@@ -93,6 +93,7 @@ import { GooglePage } from "@web/features/google/GooglePage"
 import { HackintoshPage } from "@web/features/hackintosh/HackintoshPage"
 import { HardwarePage } from "@web/features/hardware/HardwarePage"
 import { GlobalHostsPage } from "@web/features/hosts/GlobalHostsPage"
+import { HostDisplayProvider } from "@web/features/hosts/HostDisplay"
 import { HostFeatureErrorBoundary } from "@web/features/hosts/HostFeatureErrorBoundary"
 import { HostSettingsPage } from "@web/features/hosts/HostSettingsPage"
 import { HostTabsBar } from "@web/features/hosts/HostTabsBar"
@@ -773,397 +774,414 @@ export const App = () => {
   }
 
   return (
-    <div className="flex h-svh w-full overflow-hidden">
-      <div className="min-h-0 min-w-0 flex-1 overflow-hidden [contain:layout]">
-        <SidebarProvider
-          defaultWidth={(() => {
+    <HostDisplayProvider
+      overview={hostsQuery.data}
+      status={hostsStatusQuery.data}
+    >
+      <div className="flex h-svh w-full overflow-hidden">
+        <div className="min-h-0 min-w-0 flex-1 overflow-hidden [contain:layout]">
+          <SidebarProvider
+            defaultWidth={(() => {
+              try {
+                const raw = window.localStorage.getItem(
+                  "hostdeck.sidebar-width"
+                )
+                const parsed = raw ? Number(raw) : Number.NaN
+                return Number.isFinite(parsed) ? parsed : 256
+              } catch {
+                return 256
+              }
+            })()}
+            onWidthCommit={(nextWidth) => {
+              try {
+                window.localStorage.setItem(
+                  "hostdeck.sidebar-width",
+                  String(nextWidth)
+                )
+              } catch {
+                // 禁用存储时忽略持久化
+              }
+            }}
+            className="h-svh overflow-hidden"
+          >
+            {showGlobalView ? (
+              <GlobalSidebar
+                active={globalPage}
+                onSelect={selectGlobalPage}
+                hostSlot={hostTabsSlot}
+                footerSlot={sidebarFooterSlot}
+              />
+            ) : (
+              <AppSidebar
+                active={feature}
+                onSelect={handleSelectFeature}
+                platform={activeHostPlatform}
+                enabledFeatures={enabledFeatures}
+                menuLayout={menuLayoutQuery.data?.layout}
+                onRemoveRecent={removeRecent}
+                hostSlot={hostTabsSlot}
+                toolbarSlot={hostToolbarSlot}
+                footerSlot={sidebarFooterSlot}
+              />
+            )}
+            <SidebarInset className="h-full min-h-0 min-w-0 overflow-hidden">
+              <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-2 py-2">
+                <SidebarTrigger />
+                {canGoBack ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-md"
+                    aria-label="返回"
+                    title="返回"
+                    onClick={goBack}
+                  >
+                    <ArrowLeft />
+                  </Button>
+                ) : null}
+                <Button
+                  variant="ghost"
+                  size="icon-md"
+                  aria-label="向前"
+                  title="向前"
+                  disabled={!canGoForward}
+                  onClick={goForward}
+                >
+                  <ArrowRight />
+                </Button>
+                <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+                  {showGlobalView || isHostSyncing ? null : (
+                    <>
+                      <AiAssistantButton />
+                      <QueryClientProvider client={scopedQueryClient}>
+                        <TaskCenter key={effectiveScopedHostId} />
+                      </QueryClientProvider>
+                      {enabledFeatures === undefined ||
+                      enabledFeatures.has("fs-index") ? (
+                        <QueryClientProvider client={scopedQueryClient}>
+                          <FsIndexStatusButton
+                            key={effectiveScopedHostId}
+                            onOpen={() => selectFeature("fs-index")}
+                          />
+                        </QueryClientProvider>
+                      ) : null}
+                    </>
+                  )}
+                  <NotificationCenter />
+                </div>
+              </div>
+              {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+                {showGlobalView ? (
+                  <HostFeatureErrorBoundary
+                    key={`global:${globalPage}`}
+                    hostLabel="全局"
+                    featureLabel={GLOBAL_PAGE_LABELS[globalPage]}
+                    onOpenHostSettings={() => selectFeature("hosts")}
+                  >
+                    {globalPage === "overview" ? (
+                      <GlobalOverviewPage
+                        onOpenHostFeature={handleOpenHostFeature}
+                        onSelectGlobalPage={selectGlobalPage}
+                      />
+                    ) : null}
+                    {globalPage === "hosts" ? <GlobalHostsPage /> : null}
+                    {globalPage === "hardware" ? (
+                      <GlobalHardwarePage
+                        onOpenHostFeature={handleOpenHostFeature}
+                      />
+                    ) : null}
+                    {globalPage === "disks" ? (
+                      <GlobalDisksPage
+                        onOpenHostFeature={handleOpenHostFeature}
+                      />
+                    ) : null}
+                    {globalPage === "files" ? <GlobalFilesPage /> : null}
+                    {globalPage === "file-sync" ? <GlobalFileSyncPage /> : null}
+                    {globalPage === "fs-index" ? (
+                      <GlobalFsIndexPage
+                        onOpenHostFeature={handleOpenHostFeature}
+                      />
+                    ) : null}
+                    {globalPage === "network" ? (
+                      <GlobalNetworkPage
+                        onOpenHostFeature={handleOpenHostFeature}
+                      />
+                    ) : null}
+                    {globalPage === "services" ? (
+                      <GlobalServicesPage
+                        onOpenHostFeature={handleOpenHostFeature}
+                      />
+                    ) : null}
+                    {globalPage === "ports" ? (
+                      <GlobalPortsPage
+                        onOpenHostFeature={handleOpenHostFeature}
+                      />
+                    ) : null}
+                    {globalPage === "security" ? (
+                      <GlobalSecurityPage
+                        onOpenHostFeature={handleOpenHostFeature}
+                      />
+                    ) : null}
+                    {globalPage === "features" ? (
+                      <GlobalFeaturesPage
+                        onOpenHostFeature={handleOpenHostFeature}
+                      />
+                    ) : null}
+                    {globalPage === "store" ? (
+                      <GlobalStorePage
+                        onOpenHostFeature={handleOpenHostFeature}
+                      />
+                    ) : null}
+                    {globalPage === "tools" ? (
+                      <GlobalToolsPage
+                        onOpenHostFeature={handleOpenHostFeature}
+                      />
+                    ) : null}
+                    {globalPage === "alerts" ? (
+                      <GlobalAlertsPage
+                        onOpenHostFeature={handleOpenHostFeature}
+                      />
+                    ) : null}
+                    {globalPage === "speedtest" ? (
+                      <GlobalSpeedtestPage />
+                    ) : null}
+                    {globalPage === "topology" ? <GlobalTopologyPage /> : null}
+                    {globalPage === "data-sync" ? <GlobalDataSyncPage /> : null}
+                    {globalPage === "group-stage" ? (
+                      <GlobalGroupStagePage />
+                    ) : null}
+                  </HostFeatureErrorBoundary>
+                ) : isHostSyncing ? null : feature === "hosts" ? (
+                  <HostFeatureErrorBoundary
+                    key={`${resolvedHostId}:hosts`}
+                    hostLabel={activeHostLabel}
+                    featureLabel={FEATURE_LABELS.hosts}
+                    onOpenHostSettings={() => selectFeature("hosts")}
+                  >
+                    <HostSettingsPage
+                      activeHostId={resolvedHostId}
+                      onSelectHost={selectHost}
+                      serverConfigSlot={
+                        <QueryClientProvider client={scopedQueryClient}>
+                          <ServerConfigCard
+                            key={effectiveScopedHostId}
+                            hostLabel={activeHostLabel}
+                          />
+                        </QueryClientProvider>
+                      }
+                    />
+                  </HostFeatureErrorBoundary>
+                ) : (
+                  <QueryClientProvider client={scopedQueryClient}>
+                    <HostFeatureErrorBoundary
+                      key={`${syncedHostId}:${feature}`}
+                      hostLabel={activeHostLabel}
+                      featureLabel={FEATURE_LABELS[feature]}
+                      onOpenHostSettings={() => selectFeature("hosts")}
+                    >
+                      <div
+                        key={syncedHostId}
+                        className="flex min-h-0 min-w-0 flex-1 flex-col"
+                      >
+                        {feature === "overview" ? (
+                          <DashboardPage
+                            expirySlot={
+                              <div className="flex flex-wrap items-center gap-2">
+                                <HostIconPicker
+                                  id="dashboard-host-icon"
+                                  icon={activeHostIcon}
+                                  iconColor={activeHostIconColor}
+                                  isLocal={syncedHostId === LOCAL_HOST_ID}
+                                  compact
+                                  disabled={
+                                    updateLocalHost.isPending ||
+                                    updateRemoteHost.isPending
+                                  }
+                                  onChange={(next) =>
+                                    void handleActiveHostIconChange(next)
+                                  }
+                                />
+                                <span className="text-muted-foreground">
+                                  到期
+                                </span>
+                                <ExpiryDatePicker
+                                  id="dashboard-host-expires"
+                                  value={activeHostExpiresAt}
+                                  compact
+                                  disabled={
+                                    updateLocalHost.isPending ||
+                                    updateRemoteHost.isPending
+                                  }
+                                  onChange={(next) =>
+                                    void handleActiveHostExpiryChange(next)
+                                  }
+                                />
+                              </div>
+                            }
+                          />
+                        ) : null}
+                        {feature === "files" ? (
+                          <FilesPage
+                            onOpenCleanup={() => selectFeature("cleanup")}
+                          />
+                        ) : null}
+                        {feature === "fs-index" ? <FsIndexPage /> : null}
+                        {feature === "processes" ? <ProcessesPage /> : null}
+                        {feature === "traffic" ? <TrafficPage /> : null}
+                        {feature === "frp" ? <FrpPage /> : null}
+                        {feature === "caddy" ? <CaddyPage /> : null}
+                        {feature === "system-services" ? (
+                          <SystemServicesPage />
+                        ) : null}
+                        {feature === "schedules" ? <SchedulesPage /> : null}
+                        {feature === "pi" ? <PiPage /> : null}
+                        {feature === "pi-daemon" ? <PiDaemonPage /> : null}
+                        {feature === "gemini" ? <GeminiPage /> : null}
+                        {feature === "google" ? <GooglePage /> : null}
+                        {feature === "flclash" ? <FlClashPage /> : null}
+                        {feature === "urlcap" ? <UrlcapPage /> : null}
+                        {feature === "media-export" ? (
+                          <MediaExportPage />
+                        ) : null}
+                        {feature === "chat-export" ? <ChatExportPage /> : null}
+                        {feature === "napcat" ? (
+                          <NapcatPage
+                            key={effectiveScopedHostId}
+                            instance={napcatInstance}
+                            onOpenDocker={openDocker}
+                          />
+                        ) : null}
+                        {feature === "linux-qq" ? (
+                          <LinuxQqPage
+                            key={effectiveScopedHostId}
+                            onOpenDocker={openDocker}
+                          />
+                        ) : null}
+                        {feature === "android-qq" ? (
+                          <AndroidQqPage
+                            key={effectiveScopedHostId}
+                            activeHostIp={
+                              activeHostPlatform === "android"
+                                ? hostsQuery.data?.hosts.find(
+                                    (item) => item.id === effectiveScopedHostId
+                                  )?.host
+                                : undefined
+                            }
+                            activeHostName={
+                              activeHostPlatform === "android"
+                                ? activeHostLabel
+                                : undefined
+                            }
+                            onOpenAndroid={openAndroid}
+                            onOpenDocker={() => openDocker()}
+                          />
+                        ) : null}
+                        {feature === "docker" ? (
+                          <DockerPage
+                            highlightContainer={dockerContainer}
+                            onOpenContainer={openDocker}
+                          />
+                        ) : null}
+                        {feature === "downloads" ? <DownloadsPage /> : null}
+                        {feature === "android" ? (
+                          <AndroidPage onOpenNapcat={openNapcat} />
+                        ) : null}
+                        {feature === "ios" ? <IosPage /> : null}
+                        {feature === "database" ? <DatabasePage /> : null}
+                        {feature === "hardware" ? <HardwarePage /> : null}
+                        {feature === "hackintosh" ? <HackintoshPage /> : null}
+                        {feature === "cleanup" ? <CleanupPage /> : null}
+                        {feature === "network" ? (
+                          <NetworkPage
+                            initialTab={networkTab}
+                            onTabChange={selectNetworkTab}
+                          />
+                        ) : null}
+                        {feature === "modem" ? <ModemPage /> : null}
+                        {feature === "route-trace" ? <RouteTracePage /> : null}
+                        {feature === "apps" ? <AppsPage /> : null}
+                        {feature === "software-repo" ? (
+                          <SoftwareRepoPage />
+                        ) : null}
+                        {feature === "store" ? <StorePage /> : null}
+                        {feature === "firewall" ? <FirewallPage /> : null}
+                        {feature === "wireguard" ? <WireguardPage /> : null}
+                        {feature === "xray" ? <XrayPage /> : null}
+                        {feature === "hysteria2" ? <Hysteria2Page /> : null}
+                        {feature === "ssh-security" ? (
+                          <SshSecurityPage />
+                        ) : null}
+                        {feature === "mcp-servers" ? <McpServersPage /> : null}
+                        {feature === "mcp-bridge" ? <McpBridgePage /> : null}
+                        {feature === "ai-topics" ? <AiTopicsPage /> : null}
+                        {feature === "ai-call" ? <AiCallPage /> : null}
+                        {feature === "ai-group" ? (
+                          <AiGroupPage
+                            onOpenPersonas={() => selectFeature("ai-personas")}
+                          />
+                        ) : null}
+                        {feature === "ai-personas" ? <AiPersonasPage /> : null}
+                        {feature === "permissions" ? <PermissionsPage /> : null}
+                        {feature === "certificates" ? (
+                          <CertificatesPage />
+                        ) : null}
+                        {feature === "accounts" ? <AccountsPage /> : null}
+                        {feature === "password-vault" ? (
+                          <PasswordVaultPage />
+                        ) : null}
+                        {feature === "tools" ? <ToolsPage /> : null}
+                        {feature === "media" ? <MediaPage /> : null}
+                        {feature === "self-inspect" ? (
+                          <SelfInspectPage />
+                        ) : null}
+                      </div>
+                    </HostFeatureErrorBoundary>
+                  </QueryClientProvider>
+                )}
+              </div>
+            </SidebarInset>
+            {showGlobalView || isHostSyncing ? null : (
+              <QueryClientProvider client={scopedQueryClient}>
+                <AiAssistantDialog
+                  key={effectiveScopedHostId}
+                  onOpenModelSettings={openAiAssistantSettings}
+                />
+              </QueryClientProvider>
+            )}
+          </SidebarProvider>
+        </div>
+        <SideSpacer
+          side="right"
+          defaultValue={(() => {
             try {
-              const raw = window.localStorage.getItem("hostdeck.sidebar-width")
+              const raw = window.localStorage.getItem(
+                "hostdeck.desktop-spacer-width"
+              )
               const parsed = raw ? Number(raw) : Number.NaN
-              return Number.isFinite(parsed) ? parsed : 256
+              return Number.isFinite(parsed) && parsed >= 0 ? parsed : 100
             } catch {
-              return 256
+              return 100
             }
           })()}
-          onWidthCommit={(nextWidth) => {
+          min={0}
+          onValueCommit={(nextWidth) => {
             try {
               window.localStorage.setItem(
-                "hostdeck.sidebar-width",
+                "hostdeck.desktop-spacer-width",
                 String(nextWidth)
               )
             } catch {
               // 禁用存储时忽略持久化
             }
           }}
-          className="h-svh overflow-hidden"
-        >
-          {showGlobalView ? (
-            <GlobalSidebar
-              active={globalPage}
-              onSelect={selectGlobalPage}
-              hostSlot={hostTabsSlot}
-              footerSlot={sidebarFooterSlot}
-            />
-          ) : (
-            <AppSidebar
-              active={feature}
-              onSelect={handleSelectFeature}
-              platform={activeHostPlatform}
-              enabledFeatures={enabledFeatures}
-              menuLayout={menuLayoutQuery.data?.layout}
-              onRemoveRecent={removeRecent}
-              hostSlot={hostTabsSlot}
-              toolbarSlot={hostToolbarSlot}
-              footerSlot={sidebarFooterSlot}
-            />
-          )}
-          <SidebarInset className="h-full min-h-0 min-w-0 overflow-hidden">
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-2 py-2">
-              <SidebarTrigger />
-              {canGoBack ? (
-                <Button
-                  variant="ghost"
-                  size="icon-md"
-                  aria-label="返回"
-                  title="返回"
-                  onClick={goBack}
-                >
-                  <ArrowLeft />
-                </Button>
-              ) : null}
-              <Button
-                variant="ghost"
-                size="icon-md"
-                aria-label="向前"
-                title="向前"
-                disabled={!canGoForward}
-                onClick={goForward}
-              >
-                <ArrowRight />
-              </Button>
-              <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
-                {showGlobalView || isHostSyncing ? null : (
-                  <>
-                    <AiAssistantButton />
-                    <QueryClientProvider client={scopedQueryClient}>
-                      <TaskCenter key={effectiveScopedHostId} />
-                    </QueryClientProvider>
-                    {enabledFeatures === undefined ||
-                    enabledFeatures.has("fs-index") ? (
-                      <QueryClientProvider client={scopedQueryClient}>
-                        <FsIndexStatusButton
-                          key={effectiveScopedHostId}
-                          onOpen={() => selectFeature("fs-index")}
-                        />
-                      </QueryClientProvider>
-                    ) : null}
-                  </>
-                )}
-                <NotificationCenter />
-              </div>
-            </div>
-            {/* 内容区只给确定高度与兜底滚动：各页自己用 min-h-0 flex-1 的局部滚动区。 */}
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-              {showGlobalView ? (
-                <HostFeatureErrorBoundary
-                  key={`global:${globalPage}`}
-                  hostLabel="全局"
-                  featureLabel={GLOBAL_PAGE_LABELS[globalPage]}
-                  onOpenHostSettings={() => selectFeature("hosts")}
-                >
-                  {globalPage === "overview" ? (
-                    <GlobalOverviewPage
-                      onOpenHostFeature={handleOpenHostFeature}
-                      onSelectGlobalPage={selectGlobalPage}
-                    />
-                  ) : null}
-                  {globalPage === "hosts" ? <GlobalHostsPage /> : null}
-                  {globalPage === "hardware" ? (
-                    <GlobalHardwarePage
-                      onOpenHostFeature={handleOpenHostFeature}
-                    />
-                  ) : null}
-                  {globalPage === "disks" ? (
-                    <GlobalDisksPage
-                      onOpenHostFeature={handleOpenHostFeature}
-                    />
-                  ) : null}
-                  {globalPage === "files" ? <GlobalFilesPage /> : null}
-                  {globalPage === "file-sync" ? <GlobalFileSyncPage /> : null}
-                  {globalPage === "fs-index" ? (
-                    <GlobalFsIndexPage
-                      onOpenHostFeature={handleOpenHostFeature}
-                    />
-                  ) : null}
-                  {globalPage === "network" ? (
-                    <GlobalNetworkPage
-                      onOpenHostFeature={handleOpenHostFeature}
-                    />
-                  ) : null}
-                  {globalPage === "services" ? (
-                    <GlobalServicesPage
-                      onOpenHostFeature={handleOpenHostFeature}
-                    />
-                  ) : null}
-                  {globalPage === "ports" ? (
-                    <GlobalPortsPage
-                      onOpenHostFeature={handleOpenHostFeature}
-                    />
-                  ) : null}
-                  {globalPage === "security" ? (
-                    <GlobalSecurityPage
-                      onOpenHostFeature={handleOpenHostFeature}
-                    />
-                  ) : null}
-                  {globalPage === "features" ? (
-                    <GlobalFeaturesPage
-                      onOpenHostFeature={handleOpenHostFeature}
-                    />
-                  ) : null}
-                  {globalPage === "store" ? (
-                    <GlobalStorePage
-                      onOpenHostFeature={handleOpenHostFeature}
-                    />
-                  ) : null}
-                  {globalPage === "tools" ? (
-                    <GlobalToolsPage
-                      onOpenHostFeature={handleOpenHostFeature}
-                    />
-                  ) : null}
-                  {globalPage === "alerts" ? (
-                    <GlobalAlertsPage
-                      onOpenHostFeature={handleOpenHostFeature}
-                    />
-                  ) : null}
-                  {globalPage === "speedtest" ? <GlobalSpeedtestPage /> : null}
-                  {globalPage === "topology" ? <GlobalTopologyPage /> : null}
-                  {globalPage === "data-sync" ? <GlobalDataSyncPage /> : null}
-                  {globalPage === "group-stage" ? (
-                    <GlobalGroupStagePage />
-                  ) : null}
-                </HostFeatureErrorBoundary>
-              ) : isHostSyncing ? null : feature === "hosts" ? (
-                <HostFeatureErrorBoundary
-                  key={`${resolvedHostId}:hosts`}
-                  hostLabel={activeHostLabel}
-                  featureLabel={FEATURE_LABELS.hosts}
-                  onOpenHostSettings={() => selectFeature("hosts")}
-                >
-                  <HostSettingsPage
-                    activeHostId={resolvedHostId}
-                    onSelectHost={selectHost}
-                    serverConfigSlot={
-                      <QueryClientProvider client={scopedQueryClient}>
-                        <ServerConfigCard
-                          key={effectiveScopedHostId}
-                          hostLabel={activeHostLabel}
-                        />
-                      </QueryClientProvider>
-                    }
-                  />
-                </HostFeatureErrorBoundary>
-              ) : (
-                <QueryClientProvider client={scopedQueryClient}>
-                  <HostFeatureErrorBoundary
-                    key={`${syncedHostId}:${feature}`}
-                    hostLabel={activeHostLabel}
-                    featureLabel={FEATURE_LABELS[feature]}
-                    onOpenHostSettings={() => selectFeature("hosts")}
-                  >
-                    <div
-                      key={syncedHostId}
-                      className="flex min-h-0 min-w-0 flex-1 flex-col"
-                    >
-                      {feature === "overview" ? (
-                        <DashboardPage
-                          expirySlot={
-                            <div className="flex flex-wrap items-center gap-2">
-                              <HostIconPicker
-                                id="dashboard-host-icon"
-                                icon={activeHostIcon}
-                                iconColor={activeHostIconColor}
-                                isLocal={syncedHostId === LOCAL_HOST_ID}
-                                compact
-                                disabled={
-                                  updateLocalHost.isPending ||
-                                  updateRemoteHost.isPending
-                                }
-                                onChange={(next) =>
-                                  void handleActiveHostIconChange(next)
-                                }
-                              />
-                              <span className="text-muted-foreground">
-                                到期
-                              </span>
-                              <ExpiryDatePicker
-                                id="dashboard-host-expires"
-                                value={activeHostExpiresAt}
-                                compact
-                                disabled={
-                                  updateLocalHost.isPending ||
-                                  updateRemoteHost.isPending
-                                }
-                                onChange={(next) =>
-                                  void handleActiveHostExpiryChange(next)
-                                }
-                              />
-                            </div>
-                          }
-                        />
-                      ) : null}
-                      {feature === "files" ? (
-                        <FilesPage
-                          onOpenCleanup={() => selectFeature("cleanup")}
-                        />
-                      ) : null}
-                      {feature === "fs-index" ? <FsIndexPage /> : null}
-                      {feature === "processes" ? <ProcessesPage /> : null}
-                      {feature === "traffic" ? <TrafficPage /> : null}
-                      {feature === "frp" ? <FrpPage /> : null}
-                      {feature === "caddy" ? <CaddyPage /> : null}
-                      {feature === "system-services" ? (
-                        <SystemServicesPage />
-                      ) : null}
-                      {feature === "schedules" ? <SchedulesPage /> : null}
-                      {feature === "pi" ? <PiPage /> : null}
-                      {feature === "pi-daemon" ? <PiDaemonPage /> : null}
-                      {feature === "gemini" ? <GeminiPage /> : null}
-                      {feature === "google" ? <GooglePage /> : null}
-                      {feature === "flclash" ? <FlClashPage /> : null}
-                      {feature === "urlcap" ? <UrlcapPage /> : null}
-                      {feature === "media-export" ? <MediaExportPage /> : null}
-                      {feature === "chat-export" ? <ChatExportPage /> : null}
-                      {feature === "napcat" ? (
-                        <NapcatPage
-                          key={effectiveScopedHostId}
-                          instance={napcatInstance}
-                          onOpenDocker={openDocker}
-                        />
-                      ) : null}
-                      {feature === "linux-qq" ? (
-                        <LinuxQqPage
-                          key={effectiveScopedHostId}
-                          onOpenDocker={openDocker}
-                        />
-                      ) : null}
-                      {feature === "android-qq" ? (
-                        <AndroidQqPage
-                          key={effectiveScopedHostId}
-                          activeHostIp={
-                            activeHostPlatform === "android"
-                              ? hostsQuery.data?.hosts.find(
-                                  (item) => item.id === effectiveScopedHostId
-                                )?.host
-                              : undefined
-                          }
-                          activeHostName={
-                            activeHostPlatform === "android"
-                              ? activeHostLabel
-                              : undefined
-                          }
-                          onOpenAndroid={openAndroid}
-                          onOpenDocker={() => openDocker()}
-                        />
-                      ) : null}
-                      {feature === "docker" ? (
-                        <DockerPage
-                          highlightContainer={dockerContainer}
-                          onOpenContainer={openDocker}
-                        />
-                      ) : null}
-                      {feature === "downloads" ? <DownloadsPage /> : null}
-                      {feature === "android" ? (
-                        <AndroidPage onOpenNapcat={openNapcat} />
-                      ) : null}
-                      {feature === "ios" ? <IosPage /> : null}
-                      {feature === "database" ? <DatabasePage /> : null}
-                      {feature === "hardware" ? <HardwarePage /> : null}
-                      {feature === "hackintosh" ? <HackintoshPage /> : null}
-                      {feature === "cleanup" ? <CleanupPage /> : null}
-                      {feature === "network" ? (
-                        <NetworkPage
-                          initialTab={networkTab}
-                          onTabChange={selectNetworkTab}
-                        />
-                      ) : null}
-                      {feature === "modem" ? <ModemPage /> : null}
-                      {feature === "route-trace" ? <RouteTracePage /> : null}
-                      {feature === "apps" ? <AppsPage /> : null}
-                      {feature === "software-repo" ? (
-                        <SoftwareRepoPage />
-                      ) : null}
-                      {feature === "store" ? <StorePage /> : null}
-                      {feature === "firewall" ? <FirewallPage /> : null}
-                      {feature === "wireguard" ? <WireguardPage /> : null}
-                      {feature === "xray" ? <XrayPage /> : null}
-                      {feature === "hysteria2" ? <Hysteria2Page /> : null}
-                      {feature === "ssh-security" ? <SshSecurityPage /> : null}
-                      {feature === "mcp-servers" ? <McpServersPage /> : null}
-                      {feature === "mcp-bridge" ? <McpBridgePage /> : null}
-                      {feature === "ai-topics" ? <AiTopicsPage /> : null}
-                      {feature === "ai-call" ? <AiCallPage /> : null}
-                      {feature === "ai-group" ? (
-                        <AiGroupPage
-                          onOpenPersonas={() => selectFeature("ai-personas")}
-                        />
-                      ) : null}
-                      {feature === "ai-personas" ? <AiPersonasPage /> : null}
-                      {feature === "permissions" ? <PermissionsPage /> : null}
-                      {feature === "certificates" ? <CertificatesPage /> : null}
-                      {feature === "accounts" ? <AccountsPage /> : null}
-                      {feature === "password-vault" ? (
-                        <PasswordVaultPage />
-                      ) : null}
-                      {feature === "tools" ? <ToolsPage /> : null}
-                      {feature === "media" ? <MediaPage /> : null}
-                      {feature === "self-inspect" ? <SelfInspectPage /> : null}
-                    </div>
-                  </HostFeatureErrorBoundary>
-                </QueryClientProvider>
-              )}
-            </div>
-          </SidebarInset>
-          {showGlobalView || isHostSyncing ? null : (
-            <QueryClientProvider client={scopedQueryClient}>
-              <AiAssistantDialog
-                key={effectiveScopedHostId}
-                onOpenModelSettings={openAiAssistantSettings}
-              />
-            </QueryClientProvider>
-          )}
-        </SidebarProvider>
+          label="调整主界面宽度"
+        />
+        <ComponentOverlay
+          open={componentOverlayKinds.length > 0}
+          classify={classifyComponentOverlay}
+        />
       </div>
-      <SideSpacer
-        side="right"
-        defaultValue={(() => {
-          try {
-            const raw = window.localStorage.getItem(
-              "hostdeck.desktop-spacer-width"
-            )
-            const parsed = raw ? Number(raw) : Number.NaN
-            return Number.isFinite(parsed) && parsed >= 0 ? parsed : 100
-          } catch {
-            return 100
-          }
-        })()}
-        min={0}
-        onValueCommit={(nextWidth) => {
-          try {
-            window.localStorage.setItem(
-              "hostdeck.desktop-spacer-width",
-              String(nextWidth)
-            )
-          } catch {
-            // 禁用存储时忽略持久化
-          }
-        }}
-        label="调整主界面宽度"
-      />
-      <ComponentOverlay
-        open={componentOverlayKinds.length > 0}
-        classify={classifyComponentOverlay}
-      />
-    </div>
+    </HostDisplayProvider>
   )
 }
 

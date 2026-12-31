@@ -32,7 +32,7 @@ import {
   TOOL_CATEGORY_ORDER,
   TOOL_PACKAGE_MANAGER_LABELS,
 } from "@shared/tools"
-import { HostIcon } from "@web/components/custom/HostIcon"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -335,11 +335,12 @@ export const GlobalToolsPage = ({
                             className="flex w-full cursor-pointer flex-col items-start gap-1 text-left hover:text-primary"
                           >
                             <span className="flex items-center gap-1.5 font-semibold">
-                              <HostIcon
+                              <HostDisplay
+                                hostId={host.id}
+                                name={host.name}
                                 isLocal={host.isLocal}
                                 offline={!host.reachable || Boolean(host.error)}
                               />
-                              <span className="truncate">{host.name}</span>
                               <ArrowUpRight className="size-3 shrink-0 text-muted-foreground" />
                             </span>
                             <span className="font-mono text-[11px] font-normal text-muted-foreground">

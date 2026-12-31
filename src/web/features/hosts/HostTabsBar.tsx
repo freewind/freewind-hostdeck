@@ -12,7 +12,7 @@ import type {
 } from "@shared/api-contract"
 import { GLOBAL_HOST_ID, LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
-import { AndroidIcon, HostIcon } from "@web/components/custom/HostIcon"
+import { HostLabel } from "@web/components/custom/HostLabel"
 import { Globe, Settings2 } from "lucide-react"
 
 type HostTabsBarProps = {
@@ -108,45 +108,27 @@ export const HostTabsBar = ({
       ? `${item.displayLabel}（${item.subtitle} · 离线）`
       : `${item.displayLabel}（${item.subtitle}）`
 
-  const renderHostIcon = (item: (typeof hostOptions)[number]) => {
-    if (item.kind === "global") {
-      return <Globe aria-hidden="true" className="size-3.5 shrink-0" />
-    }
-    return (
-      <HostIcon
-        icon={item.icon}
-        iconColor={item.iconColor}
-        isLocal={item.kind === "local"}
-        offline={isHostOffline(item)}
-      />
-    )
-  }
-
   const renderHostContent = (item: (typeof hostOptions)[number]) => {
     const offline = isHostOffline(item)
     const android = isHostAndroid(item)
     return (
       <>
-        {renderHostIcon(item)}
-        <span className="truncate">{item.displayLabel}</span>
-        {android ? (
-          <span
-            data-slot="host-android-icon"
-            title="Android"
-            className="inline-flex shrink-0 items-center"
-          >
-            <AndroidIcon
-              aria-hidden="true"
-              className={`size-3.5 ${
-                offline
-                  ? "text-muted-foreground/60"
-                  : "text-emerald-600 dark:text-emerald-400"
-              }`}
-            />
-            <span className="sr-only">（Android）</span>
-          </span>
-        ) : null}
-        {offline ? <span className="sr-only">（离线）</span> : null}
+        {item.kind === "global" ? (
+          <>
+            <Globe aria-hidden="true" className="size-3.5 shrink-0" />
+            <span className="truncate">{item.displayLabel}</span>
+          </>
+        ) : (
+          <HostLabel
+            name={item.displayLabel}
+            icon={item.icon}
+            iconColor={item.iconColor}
+            isLocal={item.kind === "local"}
+            offline={offline}
+            android={android}
+            className="contents"
+          />
+        )}
         <ExpiryBadge
           expiresAt={item.expiresAt}
           short

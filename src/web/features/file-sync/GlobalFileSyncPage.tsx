@@ -35,6 +35,7 @@ import type {
 } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import { useHostsQuery } from "@web/features/hosts/queries"
 import { usePwaStatus } from "@web/hooks/use-pwa-status"
 import {
@@ -420,8 +421,13 @@ export const GlobalFileSyncPage = () => {
                 <CardContent className="flex flex-col gap-4">
                   <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.4fr)] lg:items-start">
                     <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-3">
-                      <div className="text-xs font-medium text-muted-foreground">
-                        主电脑（源端）· {hostNameOf(space.sourceHostId)}
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                        <span>主电脑（源端）·</span>
+                        <HostDisplay
+                          hostId={space.sourceHostId}
+                          name={hostNameOf(space.sourceHostId)}
+                          nameClassName="truncate text-foreground"
+                        />
                       </div>
                       <div className="flex flex-col gap-1.5">
                         {space.sourceDirs.map((dir) => (
@@ -467,9 +473,11 @@ export const GlobalFileSyncPage = () => {
                             >
                               <div className="flex min-w-0 flex-1 flex-col gap-1">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="font-medium">
-                                    {hostNameOf(target.hostId)}
-                                  </span>
+                                  <HostDisplay
+                                    hostId={target.hostId}
+                                    name={hostNameOf(target.hostId)}
+                                    nameClassName="font-medium"
+                                  />
                                   <Badge variant="outline">
                                     接收：{boundNames}
                                   </Badge>

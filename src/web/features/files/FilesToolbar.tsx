@@ -27,6 +27,7 @@ import {
   TooltipTrigger,
 } from "@freewind-ui/primitives/tooltip"
 import type { FsIndexBrowseKind, FsIndexBrowseMode } from "@shared/api-contract"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import { usePageSearchAutoFocus } from "@web/hooks/use-page-search-autofocus"
 import { cn } from "@web/lib/utils"
 import {
@@ -43,7 +44,6 @@ import {
   FolderHeart,
   FolderPlus,
   FolderTree,
-  Laptop,
   Layers,
   LayoutGrid,
   List,
@@ -53,7 +53,6 @@ import {
   RefreshCw,
   Rows2,
   Search,
-  Server,
   SlidersHorizontal,
   Upload,
   X,
@@ -565,12 +564,12 @@ export const FilesToolbar = ({
                           key={item.id}
                           onClick={() => onAddHostPane(item.id)}
                         >
-                          {item.isLocal ? (
-                            <Laptop className="size-3.5 text-muted-foreground" />
-                          ) : (
-                            <Server className="size-3.5 text-muted-foreground" />
-                          )}
-                          <span className="truncate">{item.name}</span>
+                          <HostDisplay
+                            hostId={item.id}
+                            name={item.name}
+                            isLocal={item.isLocal}
+                            className="contents"
+                          />
                         </DropdownMenuItem>
                       ))}
                     </DropdownMenuGroup>

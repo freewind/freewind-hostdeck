@@ -28,7 +28,7 @@ import type { FeatureKey } from "@shared/features"
 import { formatBytes } from "@shared/format"
 import { computeExpiryCountdown } from "@shared/hosts"
 import { ExpiryBadge } from "@web/components/custom/ExpiryBadge"
-import { HostIcon } from "@web/components/custom/HostIcon"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import {
   Activity,
   ArrowUpRight,
@@ -159,13 +159,16 @@ const HostMobileCard = ({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-2">
-            <HostIcon
+            <HostDisplay
+              hostId={host.id}
+              name={host.name}
               icon={host.icon}
               iconColor={host.iconColor}
               isLocal={host.isLocal}
               offline={!host.reachable}
+              className="inline-flex min-w-0 items-center gap-2"
+              nameClassName="truncate text-sm font-medium"
             />
-            <span className="truncate text-sm font-medium">{host.name}</span>
             {host.isLocal ? <Badge variant="secondary">本机</Badge> : null}
             <ExpiryBadge expiresAt={host.expiresAt} short />
           </div>
@@ -516,15 +519,16 @@ export const GlobalOverviewPage = ({
                             <TableCell>
                               <div className="flex flex-col gap-0.5">
                                 <div className="flex items-center gap-2">
-                                  <HostIcon
+                                  <HostDisplay
+                                    hostId={host.id}
+                                    name={host.name}
                                     icon={host.icon}
                                     iconColor={host.iconColor}
                                     isLocal={host.isLocal}
                                     offline={!host.reachable}
+                                    className="inline-flex min-w-0 items-center gap-2"
+                                    nameClassName="font-medium"
                                   />
-                                  <span className="font-medium">
-                                    {host.name}
-                                  </span>
                                   {host.isLocal ? (
                                     <Badge variant="secondary">本机</Badge>
                                   ) : null}

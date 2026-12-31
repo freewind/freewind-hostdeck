@@ -46,6 +46,7 @@ import type {
   GlobalDataSyncTargetResult,
 } from "@shared/api-contract"
 import { describeError, formatBytes } from "@shared/format"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import { VaultMergeDialog } from "@web/features/password-vault/VaultMergeDialog"
 import {
   formatIsoDateTime,
@@ -449,7 +450,13 @@ export const GlobalDataSyncPage = () => {
                     >
                       <TableCell className="whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-medium">{node.name}</span>
+                          <HostDisplay
+                            hostId={node.id}
+                            name={node.name}
+                            isLocal={node.isLocal}
+                            offline={!node.reachable}
+                            nameClassName="font-medium"
+                          />
                           {node.isLocal ? (
                             <Badge variant="outline">本机</Badge>
                           ) : null}
@@ -715,7 +722,10 @@ export const GlobalDataSyncPage = () => {
                     return (
                       <TableRow key={target.hostId}>
                         <TableCell className="whitespace-nowrap font-medium">
-                          {target.hostName}
+                          <HostDisplay
+                            hostId={target.hostId}
+                            name={target.hostName}
+                          />
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
                           <Badge variant={meta.variant}>{meta.label}</Badge>

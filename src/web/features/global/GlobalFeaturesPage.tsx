@@ -11,7 +11,7 @@ import { Skeleton } from "@freewind-ui/primitives/skeleton"
 import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalFeatureEntry } from "@shared/api-contract"
 import { FEATURE_KEYS, type FeatureKey } from "@shared/features"
-import { HostIcon } from "@web/components/custom/HostIcon"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import { ArrowUpRight, Blocks, TriangleAlert } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
@@ -148,11 +148,12 @@ export const GlobalFeaturesPage = ({
                           className="flex w-full cursor-pointer flex-col items-start gap-1 text-left hover:text-primary"
                         >
                           <span className="flex items-center gap-1.5 font-semibold">
-                            <HostIcon
+                            <HostDisplay
+                              hostId={host.id}
+                              name={host.name}
                               isLocal={host.isLocal}
                               offline={!host.reachable || Boolean(host.error)}
                             />
-                            <span className="truncate">{host.name}</span>
                             <ArrowUpRight className="size-3 shrink-0 text-muted-foreground" />
                           </span>
                           <span className="font-mono text-[11px] font-normal text-muted-foreground">

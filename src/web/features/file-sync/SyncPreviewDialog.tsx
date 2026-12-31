@@ -13,6 +13,7 @@ import { ScrollArea } from "@freewind-ui/primitives/scroll-area"
 import { Spinner } from "@freewind-ui/primitives/spinner"
 import type { FileSyncPreviewResponse } from "@shared/api-contract"
 import { formatBytes } from "@shared/format"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import { Play } from "lucide-react"
 
 type SyncPreviewDialogProps = {
@@ -116,7 +117,10 @@ export const SyncPreviewDialog = ({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-medium text-sm">
-                        {target.hostName}
+                        <HostDisplay
+                          hostId={target.hostId}
+                          name={target.hostName}
+                        />
                       </div>
                       <div className="truncate font-mono text-xs text-muted-foreground">
                         {target.targetPath}

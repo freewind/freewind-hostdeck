@@ -12,7 +12,7 @@ import { Table, TableBody, TableHeader } from "@freewind-ui/primitives/table"
 import type { GlobalHardwareHost } from "@shared/api-contract"
 import type { FeatureKey } from "@shared/features"
 import { formatBytes } from "@shared/format"
-import { HostIcon } from "@web/components/custom/HostIcon"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import { ArrowUpRight, CircuitBoard, TriangleAlert } from "lucide-react"
 import { Fragment, useState } from "react"
 import {
@@ -393,11 +393,12 @@ export const GlobalHardwarePage = ({
                           className="flex w-full cursor-pointer flex-col items-start gap-1 text-left hover:text-primary"
                         >
                           <span className="flex items-center gap-1.5 font-semibold">
-                            <HostIcon
+                            <HostDisplay
+                              hostId={host.id}
+                              name={host.name}
                               isLocal={host.isLocal}
                               offline={!host.reachable}
                             />
-                            <span className="truncate">{host.name}</span>
                             {host.isLocal ? (
                               <Badge variant="secondary">本机</Badge>
                             ) : null}

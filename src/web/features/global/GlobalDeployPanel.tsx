@@ -45,7 +45,7 @@ import { restartSelfSystemService } from "@shared/client-api"
 import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
 import { useMutation } from "@tanstack/react-query"
-import { HostIcon } from "@web/components/custom/HostIcon"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import {
   CheckCircle2,
   CircleHelp,
@@ -865,13 +865,16 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
                           className="flex items-center gap-2"
                           title={hostTooltip || undefined}
                         >
-                          <HostIcon
+                          <HostDisplay
+                            hostId={host.id}
+                            name={host.name}
                             icon={host.icon}
                             iconColor={host.iconColor}
                             isLocal={host.isLocal}
                             offline={!host.reachable}
+                            className="inline-flex min-w-0 items-center gap-2"
+                            nameClassName="font-medium"
                           />
-                          <span className="font-medium">{host.name}</span>
                           {host.isLocal ? (
                             <Badge variant="outline">本机</Badge>
                           ) : null}

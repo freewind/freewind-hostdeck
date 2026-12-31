@@ -40,7 +40,7 @@ import {
 import type { FeatureKey } from "@shared/features"
 import { describeError, formatBytes } from "@shared/format"
 import { LOCAL_HOST_ID } from "@shared/hosts"
-import { HostIcon } from "@web/components/custom/HostIcon"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import {
   AppWindow,
   ArrowDownToLine,
@@ -763,18 +763,20 @@ export const GlobalStorePage = ({
                                   }
                                   className="flex min-w-0 cursor-pointer items-center gap-1 font-semibold hover:text-primary"
                                 >
-                                  <HostIcon
-                                    icon={
-                                      host.localStatus?.platform === "android"
-                                        ? "smartphone"
-                                        : undefined
-                                    }
+                                  <HostDisplay
+                                    hostId={host.id}
+                                    name={host.name}
                                     isLocal={host.isLocal}
                                     offline={
                                       !host.reachable || Boolean(host.error)
                                     }
+                                    android={
+                                      host.localStatus?.platform === "android"
+                                        ? true
+                                        : undefined
+                                    }
+                                    className="contents"
                                   />
-                                  <span className="truncate">{host.name}</span>
                                   <ArrowUpRight className="size-3 shrink-0 text-muted-foreground" />
                                 </button>
                               </div>

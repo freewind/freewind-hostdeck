@@ -19,6 +19,7 @@ import {
   type QqTarget,
   QqTargetPicker,
 } from "@web/components/qq"
+import { HostDisplay } from "@web/features/hosts/HostDisplay"
 import {
   ArrowLeft,
   ArrowUp,
@@ -652,6 +653,18 @@ export const AndroidQqPanel = ({
             : undefined,
         statusVariant: connected ? "default" : "destructive",
         hostLabel: hostLabel ?? (isSplit ? null : "真机 ADB"),
+        hostNode: hostId ? (
+          <HostDisplay
+            hostId={hostId}
+            name={hostLabel ?? undefined}
+            iconClassName="size-3 shrink-0"
+          />
+        ) : hostLabel || !isSplit ? (
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <Smartphone className="size-3 shrink-0" />
+            <span className="truncate">{hostLabel ?? "真机 ADB"}</span>
+          </span>
+        ) : undefined,
       }}
       headerBadgesSlot={headerBadgesSlot}
       headerActions={headerActions}
