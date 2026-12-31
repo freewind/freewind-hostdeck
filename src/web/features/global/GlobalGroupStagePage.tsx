@@ -499,8 +499,9 @@ export const GlobalGroupStagePage = () => {
     })),
   })
 
-  const discoveryErrors = useMemo(() => {
+  const { discoveryErrors, discoveryNotices } = useMemo(() => {
     const errors: string[] = []
+    const notices: string[] = []
     if (hostsQuery.isError) {
       errors.push(`主机列表读取失败：${describeError(hostsQuery.error)}`)
     }
@@ -516,9 +517,19 @@ export const GlobalGroupStagePage = () => {
       const q = dockerDiscoveryQueries[idx]
       if (q?.isError) {
         errors.push(`${host.name} Docker 发现失败：${describeError(q.error)}`)
+        return
+      }
+      const data = q?.data
+      if (data && !data.available) {
+        // 未安装 Docker 属于正常环境状态，探测性发现直接跳过；
+        // 服务未运行或无权限则以非错误提示说明原因，避免误报 500 故障。
+        if (data.unavailableReason === "not_installed") return
+        notices.push(
+          `${host.name}：${data.unavailableMessage ?? "Docker 当前不可用"}`
+        )
       }
     })
-    return errors
+    return { discoveryErrors: errors, discoveryNotices: notices }
   }, [
     hostsQuery.isError,
     hostsQuery.error,
@@ -1320,6 +1331,19 @@ export const GlobalGroupStagePage = () => {
                     <AlertDescription>
                       <ul className="list-disc pl-4 text-xs">
                         {discoveryErrors.map((msg) => (
+                          <li key={msg}>{msg}</li>
+                        ))}
+                      </ul>
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+
+                {discoveryNotices.length > 0 ? (
+                  <Alert role="status" className="w-full max-w-4xl shrink-0">
+                    <AlertTitle>部分主机 Docker 当前不可用</AlertTitle>
+                    <AlertDescription>
+                      <ul className="list-disc pl-4 text-xs">
+                        {discoveryNotices.map((msg) => (
                           <li key={msg}>{msg}</li>
                         ))}
                       </ul>

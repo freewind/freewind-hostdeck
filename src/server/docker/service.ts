@@ -10,6 +10,7 @@ import type {
   DockerImagesResponse,
   DockerNetworksResponse,
   DockerOverview,
+  DockerUnavailableReason,
   DockerVolumesResponse,
 } from "@shared/api-contract"
 import {
@@ -17,6 +18,8 @@ import {
   type DockerCli,
   DockerCommandError,
   dockerCli,
+  dockerUnavailableMessage,
+  dockerUnavailableReasonOf,
   isBuiltinNetwork,
   isDockerWriteGraceActive,
 } from "./cli"
@@ -100,8 +103,48 @@ export const createDockerService = (
   }
 
   /**
-   * Colima 未安装或未运行时返回 available:false 以便界面展示引导或启动入口；
-   * 其它异常（如命令超时、权限错误）记录日志并向上抛出，不掩盖故障。
+   * 仅把未安装 / 未运行 / 无权限视作可返回的预期环境状态（200 + available:false）；
+   * 超时与未知异常继续记录日志并抛出，不掩盖真实故障。
+   */
+  const readListOrUnavailable = async <TResult extends object>(
+    load: () => Promise<TResult>,
+    empty: TResult,
+    label: string
+  ): Promise<
+    TResult & {
+      available: boolean
+      unavailableReason: DockerUnavailableReason | null
+      unavailableMessage: string | null
+    }
+  > => {
+    try {
+      return {
+        ...(await load()),
+        available: true,
+        unavailableReason: null,
+        unavailableMessage: null,
+      }
+    } catch (error) {
+      const reason = dockerUnavailableReasonOf(error)
+      if (reason) {
+        return {
+          ...empty,
+          available: false,
+          unavailableReason: reason,
+          unavailableMessage: dockerUnavailableMessage(reason),
+        }
+      }
+      logduck.error(
+        `读取 Docker ${label}失败：${error instanceof Error ? error.message : String(error)}`,
+        { tag: "docker" }
+      )
+      throw error
+    }
+  }
+
+  /**
+   * Docker 未安装、未运行或无权限时返回 available:false 与具体原因；
+   * 其它异常（如命令超时、解析失败）记录日志并向上抛出，不掩盖故障。
    */
   const getOverview = async (): Promise<DockerOverview> => {
     const checkedAt = Date.now()
@@ -141,6 +184,8 @@ export const createDockerService = (
       const total = containers.length
       return {
         available: true,
+        unavailableReason: null,
+        unavailableMessage: null,
         version: info.serverVersion || null,
         colima,
         containers: {
@@ -162,12 +207,12 @@ export const createDockerService = (
         checkedAt,
       }
     } catch (error) {
-      if (
-        error instanceof DockerCommandError &&
-        (error.kind === "not_installed" || error.kind === "daemon_unavailable")
-      ) {
+      const reason = dockerUnavailableReasonOf(error)
+      if (reason) {
         return {
           available: false,
+          unavailableReason: reason,
+          unavailableMessage: dockerUnavailableMessage(reason),
           version: null,
           colima,
           containers: { total: 0, running: 0, paused: 0, stopped: 0 },
@@ -185,20 +230,25 @@ export const createDockerService = (
     }
   }
 
-  const listContainers = async (): Promise<DockerContainersResponse> => {
-    const [rawContainers, displayNames] = await Promise.all([
-      cli.listContainers(),
-      Promise.resolve(metaStore.listDisplayNames()),
-    ])
-    return {
-      containers: rawContainers.map((container) => ({
-        ...container,
-        displayName: displayNames.get(container.name) ?? null,
-      })),
-      // 被跳过的容器由 cli 的 inspect 降级逻辑内部消化，这里没有需要上报的条目
-      skipped: [],
-    }
-  }
+  const listContainers = (): Promise<DockerContainersResponse> =>
+    readListOrUnavailable(
+      async () => {
+        const [rawContainers, displayNames] = await Promise.all([
+          cli.listContainers(),
+          Promise.resolve(metaStore.listDisplayNames()),
+        ])
+        return {
+          containers: rawContainers.map((container) => ({
+            ...container,
+            displayName: displayNames.get(container.name) ?? null,
+          })),
+          // 被跳过的容器由 cli 的 inspect 降级逻辑内部消化，这里没有需要上报的条目
+          skipped: [],
+        }
+      },
+      { containers: [], skipped: [] },
+      "容器列表"
+    )
 
   const setContainerDisplayName = (
     containerName: string,
@@ -206,21 +256,32 @@ export const createDockerService = (
   ): DockerContainerDisplayNameResponse =>
     metaStore.setDisplayName(containerName, displayName)
 
-  const listImages = async (): Promise<DockerImagesResponse> => ({
-    images: await cli.listImages(),
-  })
+  const listImages = (): Promise<DockerImagesResponse> =>
+    readListOrUnavailable(
+      async () => ({ images: await cli.listImages() }),
+      { images: [] },
+      "镜像列表"
+    )
 
-  const listVolumes = async (): Promise<DockerVolumesResponse> => ({
-    volumes: await cli.listVolumes(),
-  })
+  const listVolumes = (): Promise<DockerVolumesResponse> =>
+    readListOrUnavailable(
+      async () => ({ volumes: await cli.listVolumes() }),
+      { volumes: [] },
+      "卷列表"
+    )
 
-  const listNetworks = async (): Promise<DockerNetworksResponse> => ({
-    // 内置网络的判定只留在 cli 一处，前端不硬编码 bridge/host/none
-    networks: (await cli.listNetworks()).map((network) => ({
-      ...network,
-      builtin: isBuiltinNetwork(network.name),
-    })),
-  })
+  const listNetworks = (): Promise<DockerNetworksResponse> =>
+    readListOrUnavailable(
+      async () => ({
+        // 内置网络的判定只留在 cli 一处，前端不硬编码 bridge/host/none
+        networks: (await cli.listNetworks()).map((network) => ({
+          ...network,
+          builtin: isBuiltinNetwork(network.name),
+        })),
+      }),
+      { networks: [] },
+      "网络列表"
+    )
 
   const getContainerLogs = (
     query: DockerContainerLogsQuery

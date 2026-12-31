@@ -203,6 +203,11 @@ export const ContainerList = ({
         <p className="text-sm text-destructive" role="alert">
           读取容器列表失败：{model.error}
         </p>
+      ) : model.unavailableMessage ? (
+        <Alert role="status">
+          <AlertTitle>Docker 当前不可用</AlertTitle>
+          <AlertDescription>{model.unavailableMessage}</AlertDescription>
+        </Alert>
       ) : null}
 
       {model.policyFailure ? (

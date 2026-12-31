@@ -1,10 +1,15 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import type { DockerContainer } from "@shared/api-contract"
+import type { TaskRuntime } from "@server/tasks/runtime"
+import {
+  type DockerContainer,
+  TASK_REQUEST_ID_HEADER,
+} from "@shared/api-contract"
 import { describe, expect, it, vi } from "vitest"
 import {
   DockerCommandError,
+  dockerUnavailableMessage,
   mergeContainers,
   parseContainerSizes,
   parseContainerStats,
@@ -13,8 +18,11 @@ import {
   parseRestartPolicy,
   resolveImageContainers,
   resolveImageParents,
+  toCommandError,
 } from "./cli"
+import { createDockerApp } from "./handlers"
 import { DockerMetaStore } from "./meta-store"
+import { createDockerService, type DockerServiceCli } from "./service"
 import {
   type DockerActionCli,
   DockerActionPayloadSchema,
@@ -814,5 +822,150 @@ describe("imageRemove 冲突错误文案", () => {
         cli: stoppedCli,
       })
     ).rejects.toThrow("显式选择强制删除")
+  })
+})
+
+describe("Docker 可用性与错误语义", () => {
+  it("区分 not_installed、permission_denied、daemon_unavailable 且权限不足优先于 daemon 错误", () => {
+    expect(
+      toCommandError(
+        "docker",
+        Object.assign(new Error("missing"), { code: "ENOENT" }),
+        5000
+      ).kind
+    ).toBe("not_installed")
+    expect(
+      toCommandError(
+        "docker",
+        Object.assign(new Error("fail"), {
+          stderr:
+            "permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock",
+        }),
+        5000
+      ).kind
+    ).toBe("permission_denied")
+    expect(
+      toCommandError(
+        "docker",
+        Object.assign(new Error("fail"), {
+          stderr:
+            "Cannot connect to the Docker daemon at unix:///var/run/docker.sock.",
+        }),
+        5000
+      ).kind
+    ).toBe("daemon_unavailable")
+
+    expect(dockerUnavailableMessage("not_installed", "darwin")).toContain(
+      "Colima"
+    )
+    expect(dockerUnavailableMessage("not_installed", "linux")).not.toContain(
+      "Colima"
+    )
+    expect(
+      dockerUnavailableMessage("daemon_unavailable", "linux")
+    ).not.toContain("Colima")
+  })
+
+  it("只读列表与概览遇到未安装/未运行/无权限返回 200+原因，超时仍返回 500", async () => {
+    const noCache = <T>(_key: string, _ttl: number, load: () => Promise<T>) =>
+      load()
+    const metaStore = {
+      listDisplayNames: () => new Map<string, string>(),
+      setDisplayName: (containerName: string, displayName: string) => ({
+        containerName,
+        displayName: displayName || null,
+      }),
+    }
+    const stubRuntime = {} as TaskRuntime
+
+    for (const kind of [
+      "not_installed",
+      "daemon_unavailable",
+      "permission_denied",
+    ] as const) {
+      const err = new DockerCommandError(kind, "unavailable")
+      const cli = {
+        getColimaStatus: vi
+          .fn()
+          .mockRejectedValue(
+            new DockerCommandError("not_installed", "no colima")
+          ),
+        setColimaAutoStart: vi.fn(),
+        getInfo: vi.fn().mockRejectedValue(err),
+        getDiskUsage: vi.fn().mockResolvedValue(new Map()),
+        listContainers: vi.fn().mockRejectedValue(err),
+        listImages: vi.fn().mockRejectedValue(err),
+        listVolumes: vi.fn().mockRejectedValue(err),
+        listNetworks: vi.fn().mockRejectedValue(err),
+        getContainerLogs: vi.fn().mockRejectedValue(err),
+        inspectContainer: vi.fn().mockRejectedValue(err),
+        imageExists: vi.fn().mockRejectedValue(err),
+      } satisfies DockerServiceCli
+      const service = createDockerService(cli, noCache, metaStore)
+      const app = createDockerApp(service, stubRuntime)
+
+      const containersRes = await app.request("/api/docker/containers")
+      expect(containersRes.status).toBe(200)
+      const containersBody = await containersRes.json()
+      expect(containersBody).toMatchObject({
+        available: false,
+        unavailableReason: kind,
+        containers: [],
+        skipped: [],
+      })
+      expect(typeof containersBody.unavailableMessage).toBe("string")
+
+      const overviewRes = await app.request("/api/docker/overview")
+      expect(overviewRes.status).toBe(200)
+      expect(await overviewRes.json()).toMatchObject({
+        available: false,
+        unavailableReason: kind,
+      })
+
+      const writeRes = await app.request("/api/docker/containers/action", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          [TASK_REQUEST_ID_HEADER]: "req_test_docker_0001",
+        },
+        body: JSON.stringify({ containerId: "napcat-1", action: "start" }),
+      })
+      expect(writeRes.status).toBe(kind === "permission_denied" ? 403 : 409)
+    }
+
+    const timeoutCli = {
+      getColimaStatus: vi.fn().mockResolvedValue({
+        installed: false,
+        running: false,
+        status: "none",
+        runtime: null,
+        arch: null,
+        cpus: null,
+        memoryBytes: null,
+        diskBytes: null,
+        autoStart: null,
+        checkedAt: 0,
+      }),
+      setColimaAutoStart: vi.fn(),
+      getInfo: vi
+        .fn()
+        .mockRejectedValue(new DockerCommandError("timeout", "timeout")),
+      getDiskUsage: vi.fn().mockResolvedValue(new Map()),
+      listContainers: vi
+        .fn()
+        .mockRejectedValue(new DockerCommandError("timeout", "timeout")),
+      listImages: vi.fn().mockResolvedValue([]),
+      listVolumes: vi.fn().mockResolvedValue([]),
+      listNetworks: vi.fn().mockResolvedValue([]),
+      getContainerLogs: vi.fn(),
+      inspectContainer: vi.fn(),
+      imageExists: vi.fn(),
+    } satisfies DockerServiceCli
+    const timeoutApp = createDockerApp(
+      createDockerService(timeoutCli, noCache, metaStore),
+      stubRuntime
+    )
+    const timeoutRes = await timeoutApp.request("/api/docker/containers")
+    expect(timeoutRes.status).toBe(500)
   })
 })

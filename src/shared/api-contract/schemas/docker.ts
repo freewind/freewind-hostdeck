@@ -99,7 +99,24 @@ export const DockerContainerSchema = z.object({
   labels: z.record(z.string(), z.string()),
 })
 
+/** Docker 环境不可用时的结构化原因；只读概览与列表接口返回 200 并携带该字段。 */
+export const DOCKER_UNAVAILABLE_REASONS = [
+  "not_installed",
+  "daemon_unavailable",
+  "permission_denied",
+] as const
+
+export const DockerUnavailableReasonSchema = z.enum(DOCKER_UNAVAILABLE_REASONS)
+
+const DockerAvailabilityFields = {
+  /** Docker 环境当前是否可用；不可用时数据为空，原因见以下两字段。 */
+  available: z.boolean(),
+  unavailableReason: DockerUnavailableReasonSchema.nullable(),
+  unavailableMessage: z.string().nullable(),
+}
+
 export const DockerContainersResponseSchema = z.object({
+  ...DockerAvailabilityFields,
   containers: z.array(DockerContainerSchema),
   /** 读取时被跳过的容器及原因。 */
   skipped: z.array(z.object({ id: z.string(), reason: z.string() })),
@@ -135,8 +152,7 @@ export const DockerColimaStatusSchema = z.object({
 })
 
 export const DockerOverviewSchema = z.object({
-  /** docker CLI 是否可用；不可用时版本为 null、计数为 0。 */
-  available: z.boolean(),
+  ...DockerAvailabilityFields,
   version: z.string().nullable(),
   colima: DockerColimaStatusSchema,
   containers: z.object({
@@ -173,6 +189,7 @@ export const DockerImageSchema = z.object({
 })
 
 export const DockerImagesResponseSchema = z.object({
+  ...DockerAvailabilityFields,
   images: z.array(DockerImageSchema),
 })
 
@@ -187,6 +204,7 @@ export const DockerVolumeSchema = z.object({
 })
 
 export const DockerVolumesResponseSchema = z.object({
+  ...DockerAvailabilityFields,
   volumes: z.array(DockerVolumeSchema),
 })
 
@@ -203,6 +221,7 @@ export const DockerNetworkSchema = z.object({
 })
 
 export const DockerNetworksResponseSchema = z.object({
+  ...DockerAvailabilityFields,
   networks: z.array(DockerNetworkSchema),
 })
 

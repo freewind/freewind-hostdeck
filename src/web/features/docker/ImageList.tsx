@@ -213,6 +213,11 @@ export const ImageList = ({
         <p className="text-sm text-destructive" role="alert">
           读取镜像列表失败：{model.error}
         </p>
+      ) : model.unavailableMessage ? (
+        <Alert role="status">
+          <AlertTitle>Docker 当前不可用</AlertTitle>
+          <AlertDescription>{model.unavailableMessage}</AlertDescription>
+        </Alert>
       ) : null}
 
       {/* 失败原因（如被容器引用）持续展示，不用 toast 代替 */}

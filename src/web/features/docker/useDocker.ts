@@ -189,6 +189,7 @@ export const useDockerImages = () => {
 
   return {
     images: query.data?.images ?? [],
+    unavailableMessage: query.data?.unavailableMessage ?? null,
     isLoading: query.isPending,
     isRefreshing: query.isFetching && !query.isPending,
     error: query.isError ? describeError(query.error) : null,
@@ -345,6 +346,7 @@ export const useDockerVolumes = () => {
 
   return {
     volumes: query.data?.volumes ?? [],
+    unavailableMessage: query.data?.unavailableMessage ?? null,
     isLoading: query.isPending,
     error: query.isError ? describeError(query.error) : null,
     action,
@@ -391,6 +393,7 @@ export const useDockerNetworks = () => {
 
   return {
     networks: query.data?.networks ?? [],
+    unavailableMessage: query.data?.unavailableMessage ?? null,
     isLoading: query.isPending,
     error: query.isError ? describeError(query.error) : null,
     action,
@@ -560,6 +563,7 @@ export const useDockerContainers = (
   return {
     containers: query.data?.containers ?? [],
     skipped: query.data?.skipped ?? [],
+    unavailableMessage: query.data?.unavailableMessage ?? null,
     isLoading: query.isPending,
     isRefreshing: query.isFetching && !query.isPending,
     error: query.isError ? describeError(query.error) : null,

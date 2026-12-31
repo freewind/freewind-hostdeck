@@ -161,6 +161,9 @@ beforeEach(() => {
   mockFetchDockerContainers.mockImplementation(async (hostId) => {
     if (hostId === "host-e3") {
       return {
+        available: true,
+        unavailableReason: null,
+        unavailableMessage: null,
         skipped: [],
         containers: [
           {
@@ -221,6 +224,9 @@ beforeEach(() => {
       }
     }
     return {
+      available: true,
+      unavailableReason: null,
+      unavailableMessage: null,
       skipped: [],
       containers: [],
     }
@@ -611,5 +617,140 @@ describe("GlobalGroupStagePage", () => {
     expect(
       screen.getByRole("link", { name: "去调整" }).getAttribute("href")
     ).toBe("/?host=host-e3&feature=linux-qq")
+  })
+
+  it("未安装 Docker 的主机静默跳过，未运行/无权限降级为状态提示，真实故障才进错误框", async () => {
+    mockFetchHosts.mockResolvedValue({
+      local: {
+        id: "local",
+        instanceId: "local-1",
+        displayName: "9700x-9.local",
+        listenHost: "0.0.0.0",
+        port: 51510,
+        primaryIp: "192.168.1.59",
+        expiresAt: null,
+        icon: null,
+        iconColor: null,
+        networkKind: null,
+        interfaces: [],
+      },
+      hosts: [
+        {
+          id: "host-no-docker",
+          name: "ali-server",
+          host: "10.100.0.5",
+          port: 51510,
+          source: "manual",
+          instanceId: "ali-1",
+          enabled: true,
+          position: 0,
+          expiresAt: null,
+          icon: null,
+          iconColor: null,
+          networkKind: null,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        {
+          id: "host-perm",
+          name: "perm-box",
+          host: "10.100.0.6",
+          port: 51510,
+          source: "manual",
+          instanceId: "perm-1",
+          enabled: true,
+          position: 1,
+          expiresAt: null,
+          icon: null,
+          iconColor: null,
+          networkKind: null,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        {
+          id: "host-boom",
+          name: "boom-box",
+          host: "10.100.0.7",
+          port: 51510,
+          source: "manual",
+          instanceId: "boom-1",
+          enabled: true,
+          position: 2,
+          expiresAt: null,
+          icon: null,
+          iconColor: null,
+          networkKind: null,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+      discovered: [],
+      scannedSubnets: [],
+      lastScannedAt: null,
+      hostOrder: ["local", "host-no-docker", "host-perm", "host-boom"],
+    })
+    mockFetchHostsStatus.mockResolvedValue({
+      checkedAt: Date.now(),
+      localPlatform: "darwin",
+      hosts: [
+        {
+          id: "host-no-docker",
+          reachable: true,
+          platform: "linux",
+          latencyMs: 5,
+        },
+        { id: "host-perm", reachable: true, platform: "linux", latencyMs: 6 },
+        { id: "host-boom", reachable: true, platform: "linux", latencyMs: 7 },
+      ],
+    })
+    mockFetchDockerContainers.mockImplementation(async (hostId) => {
+      if (hostId === "host-no-docker") {
+        return {
+          available: false,
+          unavailableReason: "not_installed",
+          unavailableMessage: "未安装 Docker，请先安装",
+          skipped: [],
+          containers: [],
+        }
+      }
+      if (hostId === "host-perm") {
+        return {
+          available: false,
+          unavailableReason: "permission_denied",
+          unavailableMessage: "没有访问 Docker 的权限",
+          skipped: [],
+          containers: [],
+        }
+      }
+      if (hostId === "host-boom") {
+        throw new Error("命令超时")
+      }
+      return {
+        available: true,
+        unavailableReason: null,
+        unavailableMessage: null,
+        skipped: [],
+        containers: [],
+      }
+    })
+
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={qc}>
+        <GlobalGroupStagePage />
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText("部分主机或设备发现失败")).toBeTruthy()
+      expect(
+        screen.getByText(/boom-box Docker 发现失败：命令超时/)
+      ).toBeTruthy()
+      expect(screen.getByText("部分主机 Docker 当前不可用")).toBeTruthy()
+      expect(screen.getByText(/perm-box：没有访问 Docker 的权限/)).toBeTruthy()
+    })
+    expect(screen.queryByText(/ali-server/)).toBeNull()
   })
 })

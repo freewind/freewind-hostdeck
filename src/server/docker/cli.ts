@@ -19,6 +19,7 @@ import {
   type DockerNetwork,
   type DockerPortMapping,
   type DockerRestartPolicy,
+  type DockerUnavailableReason,
   type DockerVolume,
 } from "@shared/api-contract"
 
@@ -72,12 +73,48 @@ const TTL = {
 
 export type DockerErrorKind =
   | "not_installed"
+  | "permission_denied"
   /** 资源被占用（如镜像仍被容器使用），需要显式 force 或先解除引用 */
   | "conflict"
   | "daemon_unavailable"
   | "timeout"
   | "invalid_input"
   | "failed"
+
+/** 把命令错误归类为可返回给探测方的环境不可用原因；非环境状态返回 null。 */
+export const dockerUnavailableReasonOf = (
+  error: unknown
+): DockerUnavailableReason | null => {
+  if (!(error instanceof DockerCommandError)) return null
+  if (
+    error.kind === "not_installed" ||
+    error.kind === "daemon_unavailable" ||
+    error.kind === "permission_denied"
+  ) {
+    return error.kind
+  }
+  return null
+}
+
+/** 按宿主机平台生成 Docker 不可用提示，避免在 Linux 上误提 Colima。 */
+export const dockerUnavailableMessage = (
+  reason: DockerUnavailableReason,
+  platform: NodeJS.Platform = process.platform
+): string => {
+  const isMac = platform === "darwin"
+  switch (reason) {
+    case "not_installed":
+      return isMac
+        ? "未安装 Docker 或 Colima，请先安装"
+        : "未安装 Docker，请先安装"
+    case "daemon_unavailable":
+      return isMac
+        ? "Docker 未运行，请先启动 Docker 或 Colima"
+        : "Docker 服务未运行，请先启动 Docker"
+    case "permission_denied":
+      return "没有访问 Docker 的权限，请确认当前用户已加入 docker 组或具备 socket 访问权限"
+  }
+}
 
 /**
  * docker/colima 调用的统一错误：带上可判定的种类与中文说明。
@@ -195,7 +232,10 @@ export const toCommandError = (
   if (record.code === "ENOENT") {
     return new DockerCommandError(
       "not_installed",
-      NOT_INSTALLED_MESSAGE[label] ?? `未找到 ${label} 命令，请确认已安装。`,
+      label === "docker"
+        ? dockerUnavailableMessage("not_installed")
+        : (NOT_INSTALLED_MESSAGE[label] ??
+            `未找到 ${label} 命令，请确认已安装。`),
       detail
     )
   }
@@ -203,6 +243,23 @@ export const toCommandError = (
     return new DockerCommandError(
       "timeout",
       `${label} 命令执行超时（超过 ${Math.round(timeoutMs / 1000)} 秒），已终止。`,
+      detail
+    )
+  }
+  // 权限不足要先于 daemon_unavailable 判断，否则
+  // "permission denied while trying to connect to the Docker daemon socket" 会被误判
+  if (
+    record.code === "EACCES" ||
+    record.code === "EPERM" ||
+    /permission denied|got permission denied|operation not permitted/i.test(
+      detail
+    )
+  ) {
+    return new DockerCommandError(
+      "permission_denied",
+      label === "docker"
+        ? dockerUnavailableMessage("permission_denied")
+        : `没有执行 ${label} 的权限。`,
       detail
     )
   }
@@ -214,7 +271,7 @@ export const toCommandError = (
   ) {
     return new DockerCommandError(
       "daemon_unavailable",
-      "Docker 服务未运行，请先启动 Docker 或执行 colima start。",
+      dockerUnavailableMessage("daemon_unavailable"),
       detail
     )
   }

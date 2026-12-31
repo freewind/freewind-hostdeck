@@ -569,12 +569,16 @@ import type {
   DockerOverviewSchema,
   DockerPortMappingSchema,
   DockerRestartPolicySchema,
+  DockerUnavailableReasonSchema,
   DockerVolumeDeleteBodySchema,
   DockerVolumeSchema,
   DockerVolumesResponseSchema,
 } from "./schemas/docker"
 
 export type DockerRestartPolicy = z.infer<typeof DockerRestartPolicySchema>
+export type DockerUnavailableReason = z.infer<
+  typeof DockerUnavailableReasonSchema
+>
 export type DockerContainerState = z.infer<typeof DockerContainerStateSchema>
 export type DockerPortMapping = z.infer<typeof DockerPortMappingSchema>
 export type DockerMount = z.infer<typeof DockerMountSchema>

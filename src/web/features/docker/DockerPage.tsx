@@ -68,6 +68,9 @@ export const DockerPage = ({
     summary: overview
       ? [
           `Docker 可用：${overview.available ? "是" : "否"}`,
+          overview.unavailableMessage
+            ? `不可用原因：${overview.unavailableMessage}`
+            : null,
           `容器：共 ${overview.containers.total} · 运行 ${overview.containers.running} · 暂停 ${overview.containers.paused} · 停止 ${overview.containers.stopped}`,
           `镜像：${overview.images.total} 个，占用 ${formatBytes(overview.images.sizeBytes)}`,
           `卷：${overview.volumes.total} 个 · 网络：${overview.networks.total} 个`,
@@ -76,7 +79,7 @@ export const DockerPage = ({
               ? `容器明细：已从缓存读到 ${containers.length} 条`
               : "容器明细：已读取，当前没有容器"
             : "容器明细：尚未读取（未打开容器分区时不会额外请求）",
-        ]
+        ].filter((line): line is string => Boolean(line))
       : [],
     lists: [
       {
@@ -98,8 +101,16 @@ export const DockerPage = ({
     : overview === null
       ? "没有读到 Docker 概览数据"
       : [
-          overview.available ? "Docker 可用" : "Docker 不可用",
-          `Colima ${overview.colima.running ? "运行中" : "未运行"}`,
+          overview.available
+            ? "Docker 可用"
+            : overview.unavailableReason === "not_installed"
+              ? "未安装 Docker"
+              : overview.unavailableReason === "permission_denied"
+                ? "无 Docker 权限"
+                : "Docker 未运行",
+          overview.colima.installed
+            ? `Colima ${overview.colima.running ? "运行中" : "未运行"}`
+            : null,
           model.sampledAt ? `数据时间 ${model.sampledAt}` : null,
         ]
           .filter(Boolean)
@@ -178,9 +189,15 @@ const DockerOverviewCards = ({ overview }: { overview: DockerOverview }) => (
     {overview.available ? null : (
       <Alert role="status">
         <AlertTriangle aria-hidden="true" />
-        <AlertTitle>Docker 当前不可用</AlertTitle>
+        <AlertTitle>
+          {overview.unavailableReason === "not_installed"
+            ? "未安装 Docker"
+            : overview.unavailableReason === "permission_denied"
+              ? "没有访问 Docker 的权限"
+              : "Docker 当前不可用"}
+        </AlertTitle>
         <AlertDescription>
-          多数情况下是 Colima 没启动；启动后各项计数会自动恢复。
+          {overview.unavailableMessage ?? "请确认 Docker 服务已安装并启动。"}
         </AlertDescription>
       </Alert>
     )}

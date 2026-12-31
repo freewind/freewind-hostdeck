@@ -33,6 +33,7 @@ import { dockerColimaTaskTarget } from "@shared/task-targets"
 import type { Context } from "hono"
 import {
   DockerCommandError,
+  dockerUnavailableMessage,
   isMissingContainerError,
   markDockerWritePending,
 } from "./cli"
@@ -40,7 +41,14 @@ import type { DockerService } from "./service"
 
 const statusOf = (error: DockerCommandError): PublicErrorStatus => {
   if (error.kind === "invalid_input") return 400
-  if (error.kind === "conflict") return 409
+  if (error.kind === "permission_denied") return 403
+  if (
+    error.kind === "conflict" ||
+    error.kind === "not_installed" ||
+    error.kind === "daemon_unavailable"
+  ) {
+    return 409
+  }
   if (isMissingContainerError(error)) return 404
   return 500
 }
@@ -50,9 +58,9 @@ const messageOf = (error: DockerCommandError): string => {
     case "invalid_input":
       return "容器标识不合法，请重新读取列表"
     case "not_installed":
-      return "未安装 Docker 或 Colima，请先安装"
     case "daemon_unavailable":
-      return "Docker 未运行，请先启动 Colima"
+    case "permission_denied":
+      return dockerUnavailableMessage(error.kind)
     case "conflict":
       return error.message || "当前状态冲突，请刷新后重试"
     case "timeout":
