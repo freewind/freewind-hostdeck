@@ -14,6 +14,7 @@ import {
   parseXrayConfigSummary,
   parseXrayLogSummary,
 } from "./parsers"
+import { parseLinuxIpNeigh } from "./service"
 import { buildWireguardTopology } from "./topology"
 
 describe("wireguard parsers", () => {
@@ -542,5 +543,36 @@ masquerade:
       diskUsageText: "96.0M",
       diskUsageBytes: 100663296,
     })
+
+    const ipNeighJson = JSON.stringify([
+      { dst: "172.17.0.4", dev: "docker0", state: ["FAILED"] },
+      { dst: "192.168.1.73", dev: "enp4s0", state: ["INCOMPLETE"] },
+      {
+        dst: "8.8.8.8",
+        dev: "enp4s0",
+        lladdr: "aa:bb:cc:dd:ee:ff",
+        state: ["REACHABLE"],
+      },
+      {
+        dst: "192.168.1.72",
+        dev: "enp4s0",
+        lladdr: "46:31:6B:F1:76:71",
+        state: ["STALE"],
+      },
+      {
+        dst: "192.168.1.72",
+        dev: "enp4s0",
+        lladdr: "46:31:6B:F1:76:71",
+        state: ["REACHABLE"],
+      },
+    ])
+    expect(parseLinuxIpNeigh(ipNeighJson)).toEqual([
+      {
+        ip: "192.168.1.72",
+        mac: "46:31:6b:f1:76:71",
+        interfaceName: "enp4s0",
+        state: "STALE",
+      },
+    ])
   })
 })

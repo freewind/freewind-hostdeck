@@ -14,9 +14,11 @@ import {
   parseColimaStatus,
   parseContainerSizes,
   parseContainerStats,
+  parseDiskUsage,
   parseImageLayers,
   parseInspectedContainers,
   parseRestartPolicy,
+  parseVolumeSizes,
   resolveImageContainers,
   resolveImageParents,
   toCommandError,
@@ -1020,5 +1022,32 @@ describe("Docker 可用性与错误语义", () => {
         5000
       ).kind
     ).toBe("conflict")
+  })
+
+  it("parseDiskUsage 与 parseVolumeSizes 解析 docker system df JSON 输出", () => {
+    const dfJsonLines = [
+      JSON.stringify({ Type: "Images", Size: "5.292GB" }),
+      JSON.stringify({ Type: "Containers", Size: "353.2kB" }),
+      JSON.stringify({ Type: "Local Volumes", Size: "120MB" }),
+    ].join("\n")
+    const usage = parseDiskUsage(dfJsonLines)
+    expect(usage.get("Images")).toBe(5_292_000_000)
+    expect(usage.get("Containers")).toBe(353_200)
+    expect(usage.get("Local Volumes")).toBe(120_000_000)
+
+    const dfVerboseJson = JSON.stringify({
+      Images: [],
+      Containers: [],
+      Volumes: [
+        { Name: "pg_data", Size: "2.5GB" },
+        { Name: "empty_vol", Size: "0B" },
+        { Name: "bad_vol", Size: "N/A" },
+      ],
+      BuildCache: [],
+    })
+    const volumes = parseVolumeSizes(dfVerboseJson)
+    expect(volumes.get("pg_data")).toBe(2_500_000_000)
+    expect(volumes.get("empty_vol")).toBe(0)
+    expect(volumes.has("bad_vol")).toBe(false)
   })
 })

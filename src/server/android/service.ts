@@ -641,6 +641,87 @@ const emptyVmStatus = (
   autoStart,
 })
 
+const parseJsonLinesSafe = (lines: string[]): Record<string, unknown>[] => {
+  const items: Record<string, unknown>[] = []
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (!line.startsWith("{")) continue
+    try {
+      const parsed: unknown = JSON.parse(line)
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        items.push(parsed as Record<string, unknown>)
+      }
+    } catch {
+      // 忽略异常输出行
+    }
+  }
+  return items
+}
+
+export const parseRedroidDockerSections = (
+  sections: Record<string, string[]>
+): {
+  psContainers: Array<{ name: string; state: string; status: string }>
+  restartMap: Map<string, DockerRestartPolicy>
+  statsMap: Map<string, { mem: string; cpu: string }>
+} => {
+  const restartMap = new Map<string, DockerRestartPolicy>()
+  const inspectRaw = (sections.RESTART ?? []).join("\n").trim()
+  if (inspectRaw) {
+    try {
+      const inspected: unknown = JSON.parse(inspectRaw)
+      if (Array.isArray(inspected)) {
+        for (const entry of inspected) {
+          if (!entry || typeof entry !== "object") continue
+          const item = entry as {
+            Name?: unknown
+            HostConfig?: { RestartPolicy?: { Name?: unknown } }
+          }
+          const cleanName =
+            typeof item.Name === "string"
+              ? item.Name.replace(/^\//, "").trim()
+              : ""
+          const rawPolicy = item.HostConfig?.RestartPolicy?.Name
+          if (cleanName) {
+            restartMap.set(
+              cleanName,
+              parseRestartPolicy(
+                typeof rawPolicy === "string" ? rawPolicy : undefined
+              )
+            )
+          }
+        }
+      }
+    } catch {
+      // 忽略异常输出
+    }
+  }
+
+  const statsMap = new Map<string, { mem: string; cpu: string }>()
+  for (const item of parseJsonLinesSafe(sections.STATS ?? [])) {
+    const name = typeof item.Name === "string" ? item.Name.trim() : ""
+    if (!name) continue
+    statsMap.set(name, {
+      mem: typeof item.MemUsage === "string" ? item.MemUsage.trim() : "",
+      cpu: typeof item.CPUPerc === "string" ? item.CPUPerc.trim() : "",
+    })
+  }
+
+  const psContainers: Array<{ name: string; state: string; status: string }> =
+    []
+  for (const item of parseJsonLinesSafe(sections.PS ?? [])) {
+    const name = typeof item.Names === "string" ? item.Names.trim() : ""
+    if (!name) continue
+    psContainers.push({
+      name,
+      state: typeof item.State === "string" ? item.State.trim() : "unknown",
+      status: typeof item.Status === "string" ? item.Status.trim() : "",
+    })
+  }
+
+  return { psContainers, restartMap, statsMap }
+}
+
 export const readRedroidStatus = async (): Promise<AndroidRedroidResponse> => {
   const limactl = findLimactlBin()
   const scrcpyBin = findScrcpyBin()
@@ -709,9 +790,9 @@ export const readRedroidStatus = async (): Promise<AndroidRedroidResponse> => {
     'echo "===BINDER==="; ls -1 /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder /dev/binder 2>/dev/null || true',
     "echo \"===MEM===\"; free -b | awk '/^Mem:/{print $2,$3,$7}'",
     `echo "===IMG==="; sudo docker images -q "${REDROID_IMAGE}" 2>/dev/null || true`,
-    'echo "===PS==="; sudo docker ps -a --filter "name=^/redroid-" --format "{{.Names}}|{{.State}}|{{.Status}}|{{.Ports}}" 2>/dev/null || true',
-    'echo "===RESTART==="; sudo docker ps -a --filter "name=^/redroid-" -q | xargs -r sudo docker inspect --format "{{.Name}}|{{.HostConfig.RestartPolicy.Name}}" 2>/dev/null || true',
-    'echo "===STATS==="; sudo docker stats --no-stream --format "{{.Name}}|{{.MemUsage}}|{{.CPUPerc}}" 2>/dev/null || true',
+    'echo "===PS==="; sudo docker ps -a --filter "name=^/redroid-" --format json 2>/dev/null || true',
+    'echo "===RESTART==="; sudo docker ps -a --filter "name=^/redroid-" -q | xargs -r sudo docker inspect 2>/dev/null || true',
+    'echo "===STATS==="; sudo docker stats --no-stream --format json 2>/dev/null || true',
   ].join("\n")
 
   const [probeOut, adbDevices] = await Promise.all([
@@ -751,37 +832,26 @@ export const readRedroidStatus = async (): Promise<AndroidRedroidResponse> => {
   }
   vm.imageInstalled = (sections.IMG?.length ?? 0) > 0
 
-  const restartMap = new Map<string, DockerRestartPolicy>()
-  for (const line of sections.RESTART ?? []) {
-    const [rawName, rawPolicy] = line.split("|")
-    const cleanName = (rawName ?? "").replace(/^\//, "").trim()
-    if (cleanName) restartMap.set(cleanName, parseRestartPolicy(rawPolicy))
-  }
-
-  const statsMap = new Map<string, { mem: string; cpu: string }>()
-  for (const line of sections.STATS ?? []) {
-    const [name, mem, cpu] = line.split("|")
-    if (name) statsMap.set(name, { mem: mem ?? "", cpu: cpu ?? "" })
-  }
+  const { psContainers, restartMap, statsMap } =
+    parseRedroidDockerSections(sections)
 
   const containers: AndroidRedroidContainer[] = []
-  for (const line of sections.PS ?? []) {
-    const [name, state, status] = line.split("|")
-    const idMatch = /^redroid-(\d+)$/.exec(name ?? "")
+  for (const item of psContainers) {
+    const idMatch = /^redroid-(\d+)$/.exec(item.name)
     if (!idMatch) continue
     const id = Number.parseInt(idMatch[1] ?? "0", 10)
     const port = 5554 + id
     const adbAddress = `127.0.0.1:${port}`
     const adbConnected = adbDevices.get(adbAddress) === "device"
-    const isRunning = state === "running"
+    const isRunning = item.state === "running"
     const bootCompleted =
       isRunning && adbConnected ? await isAdbBootCompleted(adbAddress) : false
-    const stat = statsMap.get(name ?? "")
+    const stat = statsMap.get(item.name)
     containers.push({
       id,
-      name: name ?? `redroid-${id}`,
-      status: status ?? "",
-      state: state ?? "unknown",
+      name: item.name,
+      status: item.status,
+      state: item.state,
       running: isRunning,
       port,
       adbAddress,
@@ -790,7 +860,7 @@ export const readRedroidStatus = async (): Promise<AndroidRedroidResponse> => {
       memoryUsageText: stat?.mem || null,
       cpuPercent: stat?.cpu || null,
       resolution: null,
-      restartPolicy: restartMap.get(name ?? "") ?? "no",
+      restartPolicy: restartMap.get(item.name) ?? "no",
       scrcpyCommand: `scrcpy -s ${adbAddress} --no-audio --keyboard=sdk`,
       adbCommand: `adb connect ${adbAddress}`,
     })

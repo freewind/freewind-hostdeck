@@ -410,6 +410,40 @@ const readQuiet = async (filePath: string): Promise<string> => {
   }
 }
 
+export const parseLscpuJson = (raw: string): Map<string, string> => {
+  const fields = new Map<string, string>()
+  if (!raw.trim()) return fields
+  try {
+    const parsed = JSON.parse(raw) as { lscpu?: unknown[] }
+    const visit = (items: unknown[]) => {
+      for (const entry of items) {
+        if (!entry || typeof entry !== "object") continue
+        const item = entry as {
+          field?: unknown
+          data?: unknown
+          children?: unknown[]
+        }
+        const key =
+          typeof item.field === "string"
+            ? item.field.trim().replace(/:$/, "")
+            : ""
+        const val = typeof item.data === "string" ? item.data.trim() : ""
+        if (key && val && !fields.has(key)) {
+          fields.set(key, val)
+        }
+        if (Array.isArray(item.children)) {
+          visit(item.children)
+        }
+      }
+    }
+    if (Array.isArray(parsed.lscpu)) visit(parsed.lscpu)
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    logduck.warn(`解析 lscpu JSON 失败：${detail}`, { tag: "hardware" })
+  }
+  return fields
+}
+
 const collectLinuxHardware = async (): Promise<HardwareOverview> => {
   const [
     osRelease,
@@ -428,7 +462,7 @@ const collectLinuxHardware = async (): Promise<HardwareOverview> => {
     readQuiet("/etc/os-release"),
     readQuiet("/proc/cpuinfo"),
     readQuiet("/proc/meminfo"),
-    run("lscpu", []).catch((error) => {
+    run("lscpu", ["-J"]).catch((error) => {
       const detail = error instanceof Error ? error.message : String(error)
       logduck.warn(`采集 lscpu 失败：${detail}`, { tag: "hardware" })
       return ""
@@ -460,34 +494,29 @@ const collectLinuxHardware = async (): Promise<HardwareOverview> => {
     readQuiet("/sys/class/dmi/id/product_serial"),
   ])
 
+  const lscpu = parseLscpuJson(lscpuOut)
   const osPretty =
     /^PRETTY_NAME=(?:"([^"]+)"|(\S+))/m.exec(osRelease)?.[1] ??
     /^PRETTY_NAME=(?:"([^"]+)"|(\S+))/m.exec(osRelease)?.[2] ??
     "Linux"
   const cpuModel =
     /^model name\s*:\s*(.+)$/m.exec(cpuinfo)?.[1]?.trim() ??
+    lscpu.get("Model name") ??
     os.cpus()[0]?.model.trim() ??
     null
-  const arch =
-    /^Architecture:\s*(.+)$/m.exec(lscpuOut)?.[1]?.trim() ?? os.arch()
-  const logicalCores =
-    number(/^CPU\(s\):\s*(\d+)/m.exec(lscpuOut)?.[1]) ??
-    (os.cpus().length || null)
-  const coresPerSocket = number(
-    /^Core\(s\) per socket:\s*(\d+)/m.exec(lscpuOut)?.[1]
-  )
-  const sockets = number(/^Socket\(s\):\s*(\d+)/m.exec(lscpuOut)?.[1]) ?? 1
+  const arch = lscpu.get("Architecture") ?? os.arch()
+  const logicalCores = number(lscpu.get("CPU(s)")) ?? (os.cpus().length || null)
+  const coresPerSocket = number(lscpu.get("Core(s) per socket"))
+  const sockets = number(lscpu.get("Socket(s)")) ?? 1
   const physicalCores =
     coresPerSocket !== null ? coresPerSocket * sockets : logicalCores
-  const threadsPerCore = number(
-    /^Thread\(s\) per core:\s*(\d+)/m.exec(lscpuOut)?.[1]
-  )
+  const threadsPerCore = number(lscpu.get("Thread(s) per core"))
   const freqMHz =
-    number(/^CPU max MHz:\s*([\d.]+)/m.exec(lscpuOut)?.[1]) ??
+    number(lscpu.get("CPU max MHz")) ??
     number(/^cpu MHz\s*:\s*([\d.]+)/m.exec(cpuinfo)?.[1]) ??
     (os.cpus()[0]?.speed || null)
-  const l2Cache = /^L2 cache:\s*(.+)$/m.exec(lscpuOut)?.[1]?.trim() ?? null
-  const l3Cache = /^L3 cache:\s*(.+)$/m.exec(lscpuOut)?.[1]?.trim() ?? null
+  const l2Cache = lscpu.get("L2 cache") ?? null
+  const l3Cache = lscpu.get("L3 cache") ?? null
 
   const memMap = new Map<string, number>()
   for (const line of meminfo.split("\n")) {

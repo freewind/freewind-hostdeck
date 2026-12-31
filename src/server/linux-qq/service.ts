@@ -548,12 +548,37 @@ const isPortFree = (port: number): Promise<boolean> =>
     server.listen(port, "127.0.0.1")
   })
 
+const parseDockerJsonLineNamesAndPorts = (
+  stdout: string
+): Array<{ names: string; ports: string }> => {
+  const result: Array<{ names: string; ports: string }> = []
+  for (const raw of stdout.split("\n")) {
+    const line = raw.trim()
+    if (!line.startsWith("{")) continue
+    try {
+      const parsed = JSON.parse(line) as {
+        Names?: unknown
+        Ports?: unknown
+      }
+      result.push({
+        names: typeof parsed.Names === "string" ? parsed.Names.trim() : "",
+        ports: typeof parsed.Ports === "string" ? parsed.Ports.trim() : "",
+      })
+    } catch {
+      // 忽略异常输出行
+    }
+  }
+  return result
+}
+
 const collectUsedDockerPorts = async (): Promise<Set<number>> => {
   const used = new Set<number>()
-  const res = await dockerExec(["ps", "-a", "--format", "{{.Ports}}"], 8_000)
-  const matches = res.stdout.matchAll(/:(\d+)->/g)
-  for (const m of matches) {
-    if (m[1]) used.add(Number.parseInt(m[1], 10))
+  const res = await dockerExec(["ps", "-a", "--format", "json"], 8_000)
+  for (const item of parseDockerJsonLineNamesAndPorts(res.stdout)) {
+    const matches = item.ports.matchAll(/:(\d+)->/g)
+    for (const m of matches) {
+      if (m[1]) used.add(Number.parseInt(m[1], 10))
+    }
   }
   return used
 }
@@ -568,11 +593,10 @@ const pickFreeVncPort = async (): Promise<number> => {
 }
 
 const pickNextInstanceName = async (): Promise<string> => {
-  const res = await dockerExec(["ps", "-a", "--format", "{{.Names}}"], 8_000)
+  const res = await dockerExec(["ps", "-a", "--format", "json"], 8_000)
   const existing = new Set(
-    res.stdout
-      .split("\n")
-      .map((s) => s.trim())
+    parseDockerJsonLineNamesAndPorts(res.stdout)
+      .map((item) => item.names)
       .filter(Boolean)
   )
   for (let i = 1; i <= 999; i += 1) {
@@ -595,10 +619,14 @@ export const createLinuxQqInstance = async (
 
   const name = body.name?.trim() || (await pickNextInstanceName())
   const existsRes = await dockerExec(
-    ["ps", "-a", "--filter", `name=^/${name}$`, "--format", "{{.Names}}"],
+    ["ps", "-a", "--filter", `name=^/${name}$`, "--format", "json"],
     8_000
   )
-  if (existsRes.stdout.trim() === name) {
+  if (
+    parseDockerJsonLineNamesAndPorts(existsRes.stdout).some(
+      (item) => item.names === name
+    )
+  ) {
     throw new PublicOperationError(409, `容器 ${name} 已存在，请更换名称`)
   }
 

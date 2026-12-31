@@ -10,6 +10,7 @@ import {
   parsePsEtimeSeconds,
   readFileTailLines,
 } from "./service"
+import { parseSystemdUnitNames } from "./systemd"
 
 const tempDirs: string[] = []
 
@@ -102,5 +103,22 @@ describe("system-services runtime parsers & log tail", () => {
     expect(isValidPlistFileName(".hidden.plist")).toBe(true)
     expect(isValidPlistFileName("not-a-plist.txt")).toBe(false)
     expect(isValidPlistFileName(".plist")).toBe(false)
+  })
+
+  it("解析 systemctl --output=json 服务列表并去重、过滤模板单元", () => {
+    const unitFiles = JSON.stringify([
+      { unit_file: "caddy.service", state: "enabled" },
+      { unit_file: "getty@.service", state: "enabled" },
+      { unit_file: "local-fs.target", state: "static" },
+    ])
+    const units = JSON.stringify([
+      { unit: "caddy.service", active: "active", sub: "running" },
+      { unit: "getty@tty1.service", active: "active", sub: "running" },
+      { unit: "sysinit.target", active: "active", sub: "active" },
+    ])
+    expect(parseSystemdUnitNames(unitFiles, units)).toEqual([
+      "caddy.service",
+      "getty@tty1.service",
+    ])
   })
 })

@@ -79,6 +79,40 @@ const mapSystemdState = (
   return "stopped"
 }
 
+export const parseSystemdUnitNames = (
+  unitFilesJson: string,
+  unitsJson: string
+): string[] => {
+  const names = new Set<string>()
+  const parseArray = (raw: string): Array<Record<string, unknown>> => {
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      return Array.isArray(parsed)
+        ? parsed.filter(
+            (item): item is Record<string, unknown> =>
+              typeof item === "object" && item !== null
+          )
+        : []
+    } catch {
+      return []
+    }
+  }
+  for (const item of parseArray(unitFilesJson)) {
+    const token =
+      typeof item.unit_file === "string" ? item.unit_file.trim() : ""
+    if (token.endsWith(".service") && !token.includes("@")) {
+      names.add(token)
+    }
+  }
+  for (const item of parseArray(unitsJson)) {
+    const token = typeof item.unit === "string" ? item.unit.trim() : ""
+    if (token.endsWith(".service")) {
+      names.add(token)
+    }
+  }
+  return [...names]
+}
+
 const collectUnitNames = async (
   domain: "system" | "user"
 ): Promise<string[]> => {
@@ -88,34 +122,19 @@ const collectUnitNames = async (
       ...prefix,
       "list-unit-files",
       "--type=service",
+      "--output=json",
       "--no-pager",
-      "--no-legend",
     ]),
     runSystemctl([
       ...prefix,
       "list-units",
       "--type=service",
       "--all",
+      "--output=json",
       "--no-pager",
-      "--no-legend",
     ]),
   ])
-
-  const names = new Set<string>()
-  for (const line of unitFilesRes.split("\n")) {
-    const token = line.trim().split(/\s+/)[0]
-    if (token?.endsWith(".service") && !token.includes("@")) {
-      names.add(token)
-    }
-  }
-  for (const line of unitsRes.split("\n")) {
-    const cleaned = line.replace(/^●\s*/, "").trim()
-    const token = cleaned.split(/\s+/)[0]
-    if (token?.endsWith(".service")) {
-      names.add(token)
-    }
-  }
-  return [...names]
+  return parseSystemdUnitNames(unitFilesRes, unitsRes)
 }
 
 const SHOW_PROPERTIES = [

@@ -103,72 +103,156 @@ const parseUptimeSeconds = (boottimeRaw: string | null): number | null => {
     : null
 }
 
-const parseWifi = (raw: string | null) => {
-  const text = raw ?? ""
-  const grab = (re: RegExp): string | null => re.exec(text)?.[1]?.trim() ?? null
-  return {
-    interfaceName: grab(/^\s*(en\d+):/m),
-    cardType: grab(/Card Type:\s*(.+)/),
-    firmware: grab(/Firmware Version:\s*(.+)/),
-    status: grab(/Status:\s*(.+)/),
-    phyMode: grab(/PHY Mode:\s*(.+)/),
-    channel: grab(/Channel:\s*(.+)/),
-    transmitRate: grab(/Transmit Rate:\s*(.+)/),
-    signalNoise: grab(/Signal \/ Noise:\s*(.+)/),
-  }
+const asJsonRecord = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+
+const asJsonString = (value: unknown): string | null => {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value)
+  if (typeof value !== "string") return null
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : null
 }
 
-const parseBluetooth = (raw: string | null) => {
-  const text = raw ?? ""
-  const grab = (re: RegExp): string | null => re.exec(text)?.[1]?.trim() ?? null
-  return {
-    state: grab(/State:\s*(.+)/),
-    chipset: grab(/Chipset:\s*(.+)/),
-    firmware: grab(/Firmware Version:\s*(.+)/),
-    transport: grab(/Transport:\s*(.+)/),
-    address: grab(/Address:\s*(.+)/),
-  }
+const AIRPORT_STATUS_MAP: Record<string, string> = {
+  spairport_status_off: "Off",
+  spairport_status_connected: "Connected",
+  spairport_status_disassociated: "Not Associated",
+  spairport_status_inactive: "Network Service Inactive",
 }
 
-const parseAudio = (raw: string | null) => {
-  const lines = (raw ?? "").split(/\r?\n/)
-  const devices: {
-    name: string
-    transport: string | null
-    isDefaultOutput: boolean
-    isDefaultInput: boolean
-  }[] = []
-  let current: (typeof devices)[number] | null = null
-  for (const line of lines) {
-    const devMatch = /^ {8}([^ ].*):$/.exec(line)
-    if (devMatch?.[1]) {
-      if (current) devices.push(current)
-      current = {
-        name: devMatch[1].trim(),
-        transport: null,
-        isDefaultOutput: false,
-        isDefaultInput: false,
+const AIRPORT_CARD_TYPE_MAP: Record<string, string> = {
+  spairport_wireless_card_type_third_party: "Third-Party Wireless Card",
+  spairport_wireless_card_type_airport_extreme: "AirPort Extreme",
+  spairport_wireless_card_type_airport: "AirPort",
+  spairport_wireless_card_type_wifi: "Wi-Fi",
+}
+
+const BT_STATE_MAP: Record<string, string> = {
+  attrib_off: "Off",
+  attrib_on: "On",
+  attrib_unauthorized: "Unauthorized",
+  attrib_unsupported: "Unsupported",
+  attrib_unknown: "Unknown",
+}
+
+const AUDIO_TRANSPORT_MAP: Record<string, string> = {
+  coreaudio_device_type_builtin: "Built-in",
+  coreaudio_device_type_hdmi: "HDMI",
+  coreaudio_device_type_displayport: "DisplayPort",
+  coreaudio_device_type_usb: "USB",
+  coreaudio_device_type_bluetooth: "Bluetooth",
+  coreaudio_device_type_virtual: "Virtual",
+  coreaudio_device_type_airplay: "AirPlay",
+  coreaudio_device_type_pci: "PCI",
+  coreaudio_device_type_thunderbolt: "Thunderbolt",
+  coreaudio_device_type_firewire: "FireWire",
+  coreaudio_device_type_avb: "AVB",
+  coreaudio_device_type_network: "Network",
+  coreaudio_device_type_wireless: "Wireless",
+  coreaudio_device_type_other: "Other",
+  coreaudio_device_type_unknown: "Unknown",
+}
+
+export const parseHackintoshProfilerJson = (raw: string | null) => {
+  let root: Record<string, unknown> = {}
+  if (raw?.trim()) {
+    try {
+      root = asJsonRecord(JSON.parse(raw))
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      logduck.warn(`解析 system_profiler JSON 失败：${detail}`, {
+        tag: "hackintosh",
+      })
+    }
+  }
+
+  const airportSection = Array.isArray(root.SPAirPortDataType)
+    ? asJsonRecord(root.SPAirPortDataType[0])
+    : {}
+  const interfaces = Array.isArray(airportSection.spairport_airport_interfaces)
+    ? airportSection.spairport_airport_interfaces.map(asJsonRecord)
+    : []
+  const primaryWifi = interfaces[0] ?? {}
+  const currentNet = asJsonRecord(
+    primaryWifi.spairport_current_network_information
+  )
+  const rawStatus = asJsonString(primaryWifi.spairport_status_information)
+  const rawCardType = asJsonString(primaryWifi.spairport_wireless_card_type)
+  const rawRate = currentNet.spairport_network_rate
+  const transmitRate =
+    typeof rawRate === "number" && Number.isFinite(rawRate)
+      ? `${rawRate} Mbps`
+      : asJsonString(rawRate)
+  const wifi = {
+    interfaceName: asJsonString(primaryWifi._name),
+    cardType: rawCardType
+      ? (AIRPORT_CARD_TYPE_MAP[rawCardType] ?? rawCardType)
+      : null,
+    firmware: asJsonString(primaryWifi.spairport_wireless_firmware_version),
+    status: rawStatus ? (AIRPORT_STATUS_MAP[rawStatus] ?? rawStatus) : null,
+    phyMode: asJsonString(currentNet.spairport_network_phymode),
+    channel: asJsonString(currentNet.spairport_network_channel),
+    transmitRate,
+    signalNoise: asJsonString(currentNet.spairport_signal_noise),
+  }
+
+  const btSection = Array.isArray(root.SPBluetoothDataType)
+    ? asJsonRecord(root.SPBluetoothDataType[0])
+    : {}
+  const btController = asJsonRecord(btSection.controller_properties)
+  const rawBtState = asJsonString(btController.controller_state)
+  const bluetooth = {
+    state: rawBtState ? (BT_STATE_MAP[rawBtState] ?? rawBtState) : null,
+    chipset: asJsonString(btController.controller_chipset),
+    firmware: asJsonString(btController.controller_firmwareVersion),
+    transport: asJsonString(btController.controller_transport),
+    address: asJsonString(btController.controller_address),
+  }
+
+  const audioSection = Array.isArray(root.SPAudioDataType)
+    ? asJsonRecord(root.SPAudioDataType[0])
+    : {}
+  const audioItems = Array.isArray(audioSection._items)
+    ? audioSection._items.map(asJsonRecord)
+    : []
+  const devices = audioItems
+    .map((item) => {
+      const name = asJsonString(item._name)
+      if (!name) return null
+      const rawTransport = asJsonString(item.coreaudio_device_transport)
+      return {
+        name,
+        transport: rawTransport
+          ? (AUDIO_TRANSPORT_MAP[rawTransport] ?? rawTransport)
+          : null,
+        isDefaultOutput:
+          item.coreaudio_default_audio_output_device === "spaudio_yes",
+        isDefaultInput:
+          item.coreaudio_default_audio_input_device === "spaudio_yes",
       }
-      continue
-    }
-    if (!current) continue
-    if (/Default Output Device:\s*Yes/.test(line)) {
-      current.isDefaultOutput = true
-    } else if (/Default Input Device:\s*Yes/.test(line)) {
-      current.isDefaultInput = true
-    } else {
-      const tr = /Transport:\s*(.+)/.exec(line)
-      if (tr?.[1]) current.transport = tr[1].trim()
-    }
-  }
-  if (current) devices.push(current)
-  return {
+    })
+    .filter(
+      (
+        item
+      ): item is {
+        name: string
+        transport: string | null
+        isDefaultOutput: boolean
+        isDefaultInput: boolean
+      } => item !== null
+    )
+
+  const audio = {
     defaultOutput: devices.find((d) => d.isDefaultOutput)?.name ?? null,
     defaultInput: devices.find((d) => d.isDefaultInput)?.name ?? null,
     hasBuiltInOutput: devices.some((d) => d.transport === "Built-in"),
     hasHdmiOutput: devices.some((d) => d.transport === "HDMI"),
     devices,
   }
+
+  return { wifi, bluetooth, audio }
 }
 
 const readRecentReports = (): HackintoshCrashReport[] => {
@@ -348,9 +432,7 @@ export const collectHackintoshOverview =
       btInfoRaw,
       sipRaw,
       kmutilRaw,
-      wifiRaw,
-      btRaw,
-      audioRaw,
+      profilerRaw,
       safariVer,
       safariBuild,
       amdvirtInfoRaw,
@@ -376,15 +458,18 @@ export const collectHackintoshOverview =
       ]),
       tryExecText("csrutil", ["status"]),
       tryExecText("kmutil", ["showloaded", "--list-only"]),
-      tryExecText("system_profiler", ["SPAirPortDataType"], {
-        timeoutMs: 12_000,
-      }),
-      tryExecText("system_profiler", ["SPBluetoothDataType"], {
-        timeoutMs: 12_000,
-      }),
-      tryExecText("system_profiler", ["SPAudioDataType"], {
-        timeoutMs: 10_000,
-      }),
+      tryExecText(
+        "system_profiler",
+        [
+          "-json",
+          "SPAirPortDataType",
+          "SPBluetoothDataType",
+          "SPAudioDataType",
+        ],
+        {
+          timeoutMs: 15_000,
+        }
+      ),
       tryExecText("defaults", [
         "read",
         "/Applications/Safari.app/Contents/Info.plist",
@@ -413,9 +498,7 @@ export const collectHackintoshOverview =
     const { loadedMap, items: kexts } = parseDynamicKexts(kmutilRaw)
     const hvSupport = hvRaw?.trim() === "1"
     const amdVirtVersion = loadedMap.get("com.liamhnam.AMDVirt") ?? null
-    const wifi = parseWifi(wifiRaw)
-    const bluetooth = parseBluetooth(btRaw)
-    const audio = parseAudio(audioRaw)
+    const { wifi, bluetooth, audio } = parseHackintoshProfilerJson(profilerRaw)
     const hostsBlockedDomains = readHostsBlockedAppleDomains()
     const recentReports = readRecentReports()
 

@@ -811,48 +811,32 @@ const parseVolumeInspections = (
 }
 
 /**
- * 解析 `docker system df -v` 的 Local Volumes 段：
- * volume ls 的 Size 是 "N/A"，真值只在这张表的 VOLUME NAME/SIZE 列里。
+ * 解析 `docker system df -v --format json` 的 Volumes 段：
+ * volume ls 的 Size 是 "N/A"，真值只在这份 JSON 的 Volumes[].Size 字段里。
  */
 export const parseVolumeSizes = (text: string): Map<string, number> => {
   const sizes = new Map<string, number>()
-  let inVolumes = false
-  for (const raw of text.split("\n")) {
-    const line = raw.trimEnd()
-    const trimmed = line.trim()
-    if (/^VOLUME NAME\b/.test(trimmed)) {
-      inVolumes = true
-      continue
-    }
-    if (!inVolumes) continue
-    // 空行或下一个段落开头就是这段结束
-    if (trimmed.length === 0 || /^\S+ space usage:/.test(trimmed)) {
-      inVolumes = false
-      continue
-    }
-    if (/^Build cache/.test(trimmed)) {
-      inVolumes = false
-      continue
-    }
-    // 表格列之间是两个以上空格
-    const columns = trimmed.split(/\s{2,}/)
-    if (columns.length < 3) continue
-    const name = columns[0] ?? ""
-    const size = parseDockerSize(columns[columns.length - 1] ?? "")
+  const root = asRecord(parseJsonValue(text))
+  const volumes = Array.isArray(root.Volumes) ? root.Volumes : []
+  for (const entry of volumes) {
+    const item = asRecord(entry)
+    const name = asText(item.Name).trim()
+    const size = parseDockerSize(asText(item.Size))
     if (name.length === 0 || size === null) continue
     sizes.set(name, size)
   }
   return sizes
 }
 
-/** 解析 `docker system df` 的 TYPE/SIZE 列（Images 的 SIZE 已去重共享层）。 */
+/** 解析 `docker system df --format json` 的 Type/Size 字段（Images 的 Size 已去重共享层）。 */
 export const parseDiskUsage = (text: string): Map<string, number> => {
   const usage = new Map<string, number>()
-  for (const raw of text.split("\n")) {
-    const columns = raw.trim().split(/\s{2,}/)
-    if (columns.length < 4) continue
-    const type = (columns[0] ?? "").trim()
-    const size = parseDockerSize(columns[3] ?? "")
+  const parsed = parseJsonValue(text)
+  const items = Array.isArray(parsed) ? parsed : parseJsonLines(text)
+  for (const entry of items) {
+    const item = asRecord(entry)
+    const type = asText(item.Type).trim()
+    const size = parseDockerSize(asText(item.Size))
     if (type.length === 0 || size === null) continue
     usage.set(type, size)
   }
@@ -1406,7 +1390,10 @@ export const createDockerCli = (
         }
       }
       // 卷大小只有 system df -v 有真值，读不到记录告警但不阻断列表。
-      const sizes = await docker(["system", "df", "-v"], TIMEOUT.list)
+      const sizes = await docker(
+        ["system", "df", "-v", "--format", "json"],
+        TIMEOUT.list
+      )
         .then((result) => parseVolumeSizes(result.stdout))
         .catch((error: unknown) => {
           const detail = error instanceof Error ? error.message : String(error)
@@ -1466,7 +1453,10 @@ export const createDockerCli = (
   /** 概览要的磁盘占用：Images 行已去重共享层，比逐镜像求和更准。 */
   const getDiskUsage = (): Promise<Map<string, number>> =>
     readList(cacheKey("disk-usage"), TTL.info, async () =>
-      parseDiskUsage((await docker(["system", "df"], TIMEOUT.list)).stdout)
+      parseDiskUsage(
+        (await docker(["system", "df", "--format", "json"], TIMEOUT.list))
+          .stdout
+      )
     )
 
   const getVersion = (): Promise<string> =>

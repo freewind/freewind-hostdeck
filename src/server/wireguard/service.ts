@@ -477,7 +477,7 @@ const collectNftables = async (): Promise<NftablesSummary> => {
   return { installed: true, serviceState, ruleset }
 }
 
-/** 纯函数：解析 Linux `ip -4 neigh show` 输出（过滤 FAILED / INCOMPLETE 与非私网地址）。 */
+/** 纯函数：解析 Linux `ip -4 -j neigh show` JSON 输出（过滤 FAILED / INCOMPLETE 与非私网地址）。 */
 const isPrivateLanIpv4 = (ip: string): boolean =>
   /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) &&
   !ip.endsWith(".255")
@@ -489,24 +489,50 @@ export const parseLinuxIpNeigh = (text: string) => {
     interfaceName: string | null
     state: string | null
   }[] = []
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return result
+  }
+  if (!Array.isArray(parsed)) return result
+
   const seen = new Set<string>()
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim()
-    if (!line) continue
-    if (/\b(FAILED|INCOMPLETE)\b/i.test(line)) continue
-    const ipMatch = /^(\d{1,3}(?:\.\d{1,3}){3})\b/.exec(line)
-    const ip = ipMatch?.[1]
+  for (const raw of parsed) {
+    if (!raw || typeof raw !== "object") continue
+    const item = raw as {
+      dst?: unknown
+      dev?: unknown
+      lladdr?: unknown
+      state?: unknown
+    }
+    const states = Array.isArray(item.state)
+      ? item.state.filter((s): s is string => typeof s === "string")
+      : typeof item.state === "string"
+        ? [item.state]
+        : []
+    if (
+      states.some((s) => {
+        const upper = s.toUpperCase()
+        return upper === "FAILED" || upper === "INCOMPLETE"
+      })
+    ) {
+      continue
+    }
+    const ip = typeof item.dst === "string" ? item.dst.trim() : ""
     if (!ip || !isPrivateLanIpv4(ip) || seen.has(ip)) continue
-    const devMatch = /\bdev\s+(\S+)/.exec(line)
-    const macMatch = /\blladdr\s+([0-9a-f:]{11,17})/i.exec(line)
-    const tokens = line.split(/\s+/)
-    const state = tokens[tokens.length - 1] ?? null
     seen.add(ip)
+    const mac =
+      typeof item.lladdr === "string" && item.lladdr.trim()
+        ? item.lladdr.trim().toLowerCase()
+        : null
+    const interfaceName =
+      typeof item.dev === "string" && item.dev.trim() ? item.dev.trim() : null
     result.push({
       ip,
-      mac: macMatch?.[1]?.toLowerCase() ?? null,
-      interfaceName: devMatch?.[1] ?? null,
-      state,
+      mac,
+      interfaceName,
+      state: states[0] ?? null,
     })
   }
   return result
@@ -547,7 +573,7 @@ const collectLanNeighbors = async (warnings: string[]) => {
     }
     if (process.platform === "linux") {
       const ipBin = await resolveIpBin()
-      const out = await execText(ipBin, ["-4", "neigh", "show"], {
+      const out = await execText(ipBin, ["-4", "-j", "neigh", "show"], {
         timeoutMs: 4_000,
       })
       return parseLinuxIpNeigh(out)

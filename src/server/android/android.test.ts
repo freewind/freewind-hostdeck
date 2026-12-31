@@ -20,6 +20,7 @@ import {
   parseKernelSupportsUhidCreate2,
   parseScrcpyProcesses,
 } from "./scrcpy-service"
+import { parseRedroidDockerSections } from "./service"
 import { parseAdbDevicesOutput } from "./shared"
 import {
   findLoginElements,
@@ -594,5 +595,42 @@ describe("Android 远程输入法地址解析与契约", () => {
         "text": "你好 HostDeck 🚀",
       }
     `)
+  })
+})
+
+describe("parseRedroidDockerSections", () => {
+  it("从 docker ps / inspect / stats 的 JSON 输出解析 redroid 状态", () => {
+    const parsed = parseRedroidDockerSections({
+      PS: [
+        JSON.stringify({
+          Names: "redroid-1",
+          State: "running",
+          Status: "Up 2 hours",
+        }),
+      ],
+      RESTART: [
+        JSON.stringify([
+          {
+            Name: "/redroid-1",
+            HostConfig: { RestartPolicy: { Name: "unless-stopped" } },
+          },
+        ]),
+      ],
+      STATS: [
+        JSON.stringify({
+          Name: "redroid-1",
+          MemUsage: "1.2GiB / 8GiB",
+          CPUPerc: "12.5%",
+        }),
+      ],
+    })
+    expect(parsed.psContainers).toEqual([
+      { name: "redroid-1", state: "running", status: "Up 2 hours" },
+    ])
+    expect(parsed.restartMap.get("redroid-1")).toBe("unless-stopped")
+    expect(parsed.statsMap.get("redroid-1")).toEqual({
+      mem: "1.2GiB / 8GiB",
+      cpu: "12.5%",
+    })
   })
 })
