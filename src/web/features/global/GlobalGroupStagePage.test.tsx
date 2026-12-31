@@ -302,7 +302,7 @@ beforeEach(() => {
         aiProviderId: "",
         aiModelId: "",
         aiThinkingLevel: "",
-        notes: "",
+        notes: "主力测试号",
       },
     ],
   })
@@ -310,11 +310,14 @@ beforeEach(() => {
     sampledAt: Date.now(),
     stage: "main",
     selfName: "糖有点多",
+    selfQq: "3536087600",
     selfAvatar: null,
     activeChat: "Freewind",
+    activeChatQq: "23246779",
     sessions: [
       {
         name: "Freewind",
+        qq: "23246779",
         lastTime: "09:42",
         preview: "22",
         avatar: null,
@@ -324,8 +327,10 @@ beforeEach(() => {
   mockFetchLinuxQqHistory.mockResolvedValue({
     chatName: "Freewind",
     selfName: "糖有点多",
+    selfQq: "3536087600",
     chats: [],
     avatars: {},
+    peerQqs: { Freewind: "23246779" },
     total: 0,
     items: [],
   })
@@ -369,15 +374,19 @@ describe("GlobalGroupStagePage", () => {
 
     await waitFor(() => {
       expect(screen.getByText("糖有点多")).toBeTruthy()
-      expect(screen.getByText("官方 QQ 2")).toBeTruthy()
+      expect(screen.getByText("官方 QQ 2 · 主力测试号")).toBeTruthy()
       expect(screen.getByText("Xiaomi MI 6")).toBeTruthy()
     })
     expect(mockFetchDockerContainers).toHaveBeenCalledWith("local")
     expect(mockFetchDockerContainers).toHaveBeenCalledWith("host-e3")
     expect(screen.queryByText("nginx")).toBeNull()
 
-    // TreeTable 按机器分组且默认展开，支持折叠/展开，并为容器实例提供跳转到对应 Docker 容器的链接
+    // TreeTable 按机器分组且默认展开，支持折叠/展开，并展示备注列与跳转到对应 Docker 容器的链接
     expect(screen.getByRole("treegrid")).toBeTruthy()
+    expect(screen.getByRole("columnheader", { name: "备注" })).toBeTruthy()
+    await waitFor(() => {
+      expect(screen.getByText("官方 QQ 2 · 主力测试号")).toBeTruthy()
+    })
     expect(screen.getByText("e3")).toBeTruthy()
     expect(screen.getByText("192.168.1.123")).toBeTruthy()
     expect(screen.getByText("真机 / Android 设备")).toBeTruthy()
@@ -396,10 +405,10 @@ describe("GlobalGroupStagePage", () => {
     const collapseButtons = screen.getAllByRole("button", { name: "收起" })
     fireEvent.click(collapseButtons[0])
     expect(screen.queryByText("糖有点多")).toBeNull()
-    expect(screen.queryByText("官方 QQ 2")).toBeNull()
+    expect(screen.queryByText("官方 QQ 2 · 主力测试号")).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "展开" }))
     expect(screen.getByText("糖有点多")).toBeTruthy()
-    expect(screen.getByText("官方 QQ 2")).toBeTruthy()
+    expect(screen.getByText("官方 QQ 2 · 主力测试号")).toBeTruthy()
 
     const joinButtons = screen.getAllByRole("button", { name: "加入分栏" })
     expect(joinButtons.length).toBe(3)

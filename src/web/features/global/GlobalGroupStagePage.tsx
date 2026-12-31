@@ -204,6 +204,7 @@ type DiscoveryTreeRow = TreeTableRowMeta &
     | {
         rowKind: "napcat"
         groupLabel: string
+        remark: string | null
         host: {
           hostId: string
           hostLabel: string
@@ -219,6 +220,7 @@ type DiscoveryTreeRow = TreeTableRowMeta &
     | {
         rowKind: "linux-qq"
         groupLabel: string
+        remark: string | null
         host: {
           hostId: string
           hostLabel: string
@@ -795,6 +797,45 @@ export const GlobalGroupStagePage = () => {
     return { discoveredBots: bots, discoveredLinuxQqs: linuxQqs }
   }, [candidateHosts, dockerDiscoveryQueries])
 
+  // 为已发现但尚未加入分栏的 Linux QQ 主机补拉实例元数据（显示名与备注）
+  const extraLinuxQqHostIds = useMemo(() => {
+    const existing = new Set(linuxQqHostIds)
+    return discoveredLinuxQqs
+      .map((group) => group.hostId)
+      .filter((hostId) => !existing.has(hostId))
+  }, [discoveredLinuxQqs, linuxQqHostIds])
+
+  const extraLinuxQqQueries = useQueries({
+    queries: extraLinuxQqHostIds.map((hostId) => ({
+      queryKey: linuxQqKeys.instances(hostId),
+      queryFn: () => fetchLinuxQqInstances(hostId),
+      staleTime: 10_000,
+      retry: false,
+    })),
+  })
+
+  const linuxQqMetaByHostAndName = useMemo(() => {
+    const map = new Map<string, LinuxQqInstance>()
+    const addList = (hostId: string, list: LinuxQqInstance[] | undefined) => {
+      if (!list) return
+      for (const inst of list) {
+        map.set(`${hostId}:${inst.name}`, inst)
+      }
+    }
+    linuxQqHostIds.forEach((hostId, idx) => {
+      addList(hostId, slotLinuxQqQueries[idx]?.data?.instances)
+    })
+    extraLinuxQqHostIds.forEach((hostId, idx) => {
+      addList(hostId, extraLinuxQqQueries[idx]?.data?.instances)
+    })
+    return map
+  }, [
+    extraLinuxQqHostIds,
+    extraLinuxQqQueries,
+    linuxQqHostIds,
+    slotLinuxQqQueries,
+  ])
+
   const discoveredAndroids = useMemo(() => {
     const hostsByIp = new Map(
       (hostsQuery.data?.hosts ?? []).map((item) => [item.host.trim(), item])
@@ -1099,10 +1140,23 @@ export const GlobalGroupStagePage = () => {
           className: "cursor-default",
           rowKind: "napcat",
           groupLabel: group.label,
+          remark: row.inst.displayName?.trim() || null,
           host: row.host,
           inst: row.inst,
         })
       } else {
+        const meta = linuxQqMetaByHostAndName.get(
+          `${row.host.hostId}:${row.inst.name}`
+        )
+        const parts: string[] = []
+        for (const raw of [
+          meta?.displayName,
+          meta?.notes,
+          row.inst.displayName,
+        ]) {
+          const val = raw?.trim()
+          if (val && !parts.includes(val)) parts.push(val)
+        }
         discoveryTreeRows.push({
           key: row.id,
           depth: 1,
@@ -1110,6 +1164,7 @@ export const GlobalGroupStagePage = () => {
           className: "cursor-default",
           rowKind: "linux-qq",
           groupLabel: group.label,
+          remark: parts.length > 0 ? parts.join(" · ") : null,
           host: row.host,
           inst: row.inst,
         })
@@ -1179,10 +1234,6 @@ export const GlobalGroupStagePage = () => {
           )
         }
         const isNapcat = row.rowKind === "napcat"
-        const title = row.inst.displayName || row.inst.name
-        const showSubtitle =
-          Boolean(row.inst.displayName) &&
-          row.inst.displayName !== row.inst.name
         return (
           <div className="flex min-w-0 items-center gap-2">
             {isNapcat ? (
@@ -1190,14 +1241,7 @@ export const GlobalGroupStagePage = () => {
             ) : (
               <Monitor className="size-4 shrink-0 text-muted-foreground" />
             )}
-            <div className="min-w-0">
-              <div className="truncate font-medium">{title}</div>
-              {showSubtitle ? (
-                <div className="truncate font-mono text-xs text-muted-foreground">
-                  {row.inst.name}
-                </div>
-              ) : null}
-            </div>
+            <span className="truncate font-medium">{row.inst.name}</span>
           </div>
         )
       },
@@ -1228,6 +1272,21 @@ export const GlobalGroupStagePage = () => {
               ? "运行中"
               : (row.inst.state ?? "未知")}
           </Badge>
+        )
+      },
+    },
+    {
+      id: "remark",
+      header: "备注",
+      headerClassName: "w-44",
+      cellClassName: "max-w-52 truncate text-xs text-muted-foreground",
+      cell: (row) => {
+        if (row.rowKind === "group") return null
+        if (row.rowKind === "android" || !row.remark) return "—"
+        return (
+          <span title={row.remark} className="truncate">
+            {row.remark}
+          </span>
         )
       },
     },
