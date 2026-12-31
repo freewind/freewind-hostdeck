@@ -748,9 +748,19 @@ describe("GlobalGroupStagePage", () => {
       expect(
         screen.getByText(/boom-box Docker 发现失败：命令超时/)
       ).toBeTruthy()
+      expect(screen.getByText("ali-server")).toBeTruthy()
+      expect(screen.getByText("perm-box")).toBeTruthy()
+      expect(screen.getByText("boom-box")).toBeTruthy()
+      expect(
+        screen.getByRole("img", { name: "ali-server 未安装 Docker，请先安装" })
+      ).toBeTruthy()
+      expect(
+        screen.getByRole("img", { name: "perm-box 没有访问 Docker 的权限" })
+      ).toBeTruthy()
+      expect(
+        screen.getByRole("img", { name: "boom-box 命令超时" })
+      ).toBeTruthy()
     })
     expect(screen.queryByText("部分主机 Docker 当前不可用")).toBeNull()
-    expect(screen.queryByText(/ali-server/)).toBeNull()
-    expect(screen.queryByText(/perm-box/)).toBeNull()
   })
 })

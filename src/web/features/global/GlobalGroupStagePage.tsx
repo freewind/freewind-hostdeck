@@ -68,14 +68,19 @@ import { napcatKeys } from "@web/features/napcat/queries"
 import {
   AlertTriangle,
   Bot,
+  CheckCircle2,
   Clapperboard,
   ExternalLink,
   FolderPlus,
+  Loader2,
+  MinusCircle,
   Monitor,
   Plus,
   Smartphone,
   Sparkles,
   Trash2,
+  WifiOff,
+  XCircle,
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
@@ -171,6 +176,14 @@ const makeLinuxQqSlotId = (hostId: string, instanceName: string) =>
 
 const makeAndroidSlotId = (serial: string) => `android:${serial}`
 
+type DiscoveryProbeState =
+  | "probing"
+  | "loading"
+  | "done"
+  | "unavailable"
+  | "offline"
+  | "error"
+
 type DiscoveryTreeRow = TreeTableRowMeta &
   (
     | {
@@ -185,6 +198,8 @@ type DiscoveryTreeRow = TreeTableRowMeta &
         reachable: boolean | null
         isAndroidGroup: boolean
         itemCount: number
+        probeState: DiscoveryProbeState
+        probeDetail: string
       }
     | {
         rowKind: "napcat"
@@ -510,6 +525,177 @@ export const GlobalGroupStagePage = () => {
     })),
   })
 
+  const discoveryHostStatuses = useMemo(() => {
+    if (!hostsQuery.data) {
+      return [] as {
+        id: string
+        name: string
+        address: string | null
+        icon: string | null
+        iconColor: string | null
+        isLocal: boolean
+        reachable: boolean | null
+        state: DiscoveryProbeState
+        detail: string
+      }[]
+    }
+
+    const statusById = new Map(
+      (hostsStatusQuery.data?.hosts ?? []).map((item) => [item.id, item])
+    )
+    const dockerByHostId = new Map(
+      candidateHosts.map((host, idx) => [host.id, dockerDiscoveryQueries[idx]])
+    )
+
+    const hosts = [
+      {
+        id: LOCAL_HOST_ID,
+        name: hostsQuery.data.local.displayName || "本机",
+        address: hostsQuery.data.local.primaryIp ?? null,
+        icon: hostsQuery.data.local.icon ?? null,
+        iconColor: hostsQuery.data.local.iconColor ?? null,
+        isLocal: true,
+        reachable: true as boolean | null,
+      },
+      ...hostsQuery.data.hosts
+        .filter((item) => item.enabled)
+        .filter((item) => {
+          const status = statusById.get(item.id)
+          return !status?.platform?.toLowerCase().includes("android")
+        })
+        .map((item) => ({
+          id: item.id,
+          name: item.name,
+          address: item.host,
+          icon: item.icon ?? null,
+          iconColor: item.iconColor ?? null,
+          isLocal: false,
+          reachable: statusById.get(item.id)?.reachable ?? null,
+        })),
+    ]
+
+    return hosts.map((host) => {
+      if (!host.isLocal) {
+        if (hostsStatusQuery.isPending) {
+          return {
+            ...host,
+            state: "probing" as const,
+            detail: "正在探测在线状态",
+          }
+        }
+        if (hostsStatusQuery.isError) {
+          return { ...host, state: "error" as const, detail: "在线探测失败" }
+        }
+        const status = statusById.get(host.id)
+        if (!status?.reachable) {
+          return {
+            ...host,
+            state: "offline" as const,
+            detail: "主机离线或不可达",
+          }
+        }
+      }
+
+      const q = dockerByHostId.get(host.id)
+      if (!q || q.isPending || q.isFetching) {
+        return { ...host, state: "loading" as const, detail: "正在查询实例" }
+      }
+      if (q.isError) {
+        return {
+          ...host,
+          state: "error" as const,
+          detail: describeError(q.error),
+        }
+      }
+      if (q.data && !q.data.available) {
+        return {
+          ...host,
+          state: "unavailable" as const,
+          detail: q.data.unavailableMessage ?? "Docker 不可用",
+        }
+      }
+      const count = (q.data?.containers ?? []).filter(
+        (c) => isNapcatContainer(c) || isLinuxQqContainer(c)
+      ).length
+      return {
+        ...host,
+        state: "done" as const,
+        detail: count > 0 ? `已完成 · ${count} 项` : "已完成 · 无实例",
+      }
+    })
+  }, [
+    hostsQuery.data,
+    hostsStatusQuery.data,
+    hostsStatusQuery.isPending,
+    hostsStatusQuery.isError,
+    candidateHosts,
+    dockerDiscoveryQueries,
+  ])
+
+  const androidDiscoveryState = useMemo(() => {
+    if (androidStatusQuery.isPending || androidStatusQuery.isFetching) {
+      return { state: "loading" as const, detail: "正在查询真机 ADB" }
+    }
+    if (androidStatusQuery.isError) {
+      return {
+        state: "error" as const,
+        detail: describeError(androidStatusQuery.error),
+      }
+    }
+    const count = androidStatusQuery.data?.devices.length ?? 0
+    return {
+      state: "done" as const,
+      detail: count > 0 ? `已完成 · ${count} 台` : "已完成 · 无设备",
+    }
+  }, [
+    androidStatusQuery.isPending,
+    androidStatusQuery.isFetching,
+    androidStatusQuery.isError,
+    androidStatusQuery.error,
+    androidStatusQuery.data,
+  ])
+
+  const renderDiscoveryStatusIcon = (state: DiscoveryProbeState) => {
+    switch (state) {
+      case "probing":
+      case "loading":
+        return (
+          <Loader2
+            className="size-3 shrink-0 animate-spin text-muted-foreground"
+            aria-hidden="true"
+          />
+        )
+      case "done":
+        return (
+          <CheckCircle2
+            className="size-3 shrink-0 text-emerald-600 dark:text-emerald-500"
+            aria-hidden="true"
+          />
+        )
+      case "unavailable":
+        return (
+          <MinusCircle
+            className="size-3 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )
+      case "offline":
+        return (
+          <WifiOff
+            className="size-3 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )
+      case "error":
+        return (
+          <XCircle
+            className="size-3 shrink-0 text-destructive"
+            aria-hidden="true"
+          />
+        )
+    }
+  }
+
   const discoveryErrors = useMemo(() => {
     const errors: string[] = []
     if (hostsQuery.isError) {
@@ -749,11 +935,6 @@ export const GlobalGroupStagePage = () => {
     )
   }
 
-  const totalDiscoveredCount =
-    discoveredBots.reduce((acc, g) => acc + g.instances.length, 0) +
-    discoveredLinuxQqs.reduce((acc, g) => acc + g.instances.length, 0) +
-    discoveredAndroids.length
-
   const discoveredHostGroups = useMemo(() => {
     const botByHostId = new Map(discoveredBots.map((g) => [g.hostId, g]))
     const linuxQqByHostId = new Map(
@@ -769,6 +950,8 @@ export const GlobalGroupStagePage = () => {
       isLocal: boolean
       reachable: boolean | null
       isAndroidGroup: boolean
+      probeState: DiscoveryProbeState
+      probeDetail: string
       rows: (
         | {
             id: string
@@ -790,20 +973,21 @@ export const GlobalGroupStagePage = () => {
       )[]
     }[] = []
 
-    for (const host of candidateHosts) {
+    for (const host of discoveryHostStatuses) {
       const botGroup = botByHostId.get(host.id)
       const linuxQqGroup = linuxQqByHostId.get(host.id)
-      if (!botGroup && !linuxQqGroup) continue
       groups.push({
         key: `host:${host.id}`,
         hostId: host.id,
         label: host.name,
-        address: host.host,
+        address: host.address,
         icon: host.icon,
         iconColor: host.iconColor,
         isLocal: host.isLocal,
         reachable: host.reachable,
         isAndroidGroup: false,
+        probeState: host.state,
+        probeDetail: host.detail,
         rows: [
           ...(botGroup
             ? botGroup.instances.map((inst) => ({
@@ -825,27 +1009,33 @@ export const GlobalGroupStagePage = () => {
       })
     }
 
-    if (discoveredAndroids.length > 0) {
-      groups.push({
-        key: "android-adb",
-        hostId: null,
-        label: "真机 / Android 设备",
-        address: null,
-        icon: null,
-        iconColor: null,
-        isLocal: false,
-        reachable: null,
-        isAndroidGroup: true,
-        rows: discoveredAndroids.map((dev) => ({
-          id: makeAndroidSlotId(dev.serial),
-          kind: "android" as const,
-          dev,
-        })),
-      })
-    }
+    groups.push({
+      key: "android-adb",
+      hostId: null,
+      label: "真机 / Android 设备",
+      address: null,
+      icon: null,
+      iconColor: null,
+      isLocal: false,
+      reachable: null,
+      isAndroidGroup: true,
+      probeState: androidDiscoveryState.state,
+      probeDetail: androidDiscoveryState.detail,
+      rows: discoveredAndroids.map((dev) => ({
+        id: makeAndroidSlotId(dev.serial),
+        kind: "android" as const,
+        dev,
+      })),
+    })
 
     return groups
-  }, [candidateHosts, discoveredBots, discoveredLinuxQqs, discoveredAndroids])
+  }, [
+    discoveryHostStatuses,
+    androidDiscoveryState,
+    discoveredBots,
+    discoveredLinuxQqs,
+    discoveredAndroids,
+  ])
 
   const toggleDiscoveryGroup = (groupKey: string) => {
     setCollapsedGroupKeys((prev) => {
@@ -861,16 +1051,21 @@ export const GlobalGroupStagePage = () => {
 
   const discoveryTreeRows: DiscoveryTreeRow[] = []
   for (const group of discoveredHostGroups) {
-    const expanded = !collapsedGroupKeys.has(group.key)
-    const onToggle = () => toggleDiscoveryGroup(group.key)
+    const hasChildren = group.rows.length > 0
+    const expanded = hasChildren && !collapsedGroupKeys.has(group.key)
+    const onToggle = hasChildren
+      ? () => toggleDiscoveryGroup(group.key)
+      : undefined
     discoveryTreeRows.push({
       key: group.key,
       depth: 0,
-      hasChildren: true,
+      hasChildren,
       expanded,
       onToggle,
       onClick: onToggle,
-      className: "bg-muted/35 hover:bg-muted/50",
+      className: hasChildren
+        ? "bg-muted/35 hover:bg-muted/50"
+        : "bg-muted/20 cursor-default",
       rowKind: "group",
       groupKey: group.key,
       hostId: group.hostId,
@@ -882,6 +1077,8 @@ export const GlobalGroupStagePage = () => {
       reachable: group.reachable,
       isAndroidGroup: group.isAndroidGroup,
       itemCount: group.rows.length,
+      probeState: group.probeState,
+      probeDetail: group.probeDetail,
     })
     if (!expanded) continue
     for (const row of group.rows) {
@@ -950,9 +1147,19 @@ export const GlobalGroupStagePage = () => {
                   {row.address}
                 </span>
               ) : null}
-              <Badge variant="outline" className="shrink-0 text-[10px]">
-                {row.itemCount} 项
-              </Badge>
+              <span
+                role="img"
+                aria-label={`${row.label} ${row.probeDetail}`}
+                title={`${row.label}：${row.probeDetail}`}
+                className="inline-flex shrink-0 items-center"
+              >
+                {renderDiscoveryStatusIcon(row.probeState)}
+              </span>
+              {row.itemCount > 0 ? (
+                <Badge variant="outline" className="shrink-0 text-[10px]">
+                  {row.itemCount} 项
+                </Badge>
+              ) : null}
             </div>
           )
         }
@@ -1344,7 +1551,7 @@ export const GlobalGroupStagePage = () => {
             {slots.length === 0 ? (
               <div
                 className={`flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto py-4 ${
-                  totalDiscoveredCount === 0 ? "justify-center" : ""
+                  discoveryTreeRows.length === 0 ? "justify-center" : ""
                 }`}
               >
                 <Empty className="max-w-lg">
