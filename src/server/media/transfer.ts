@@ -345,7 +345,8 @@ const MIME_BY_EXT: Record<string, string> = {
 
 export const isPathInsideConfiguredFolders = (
   store: MediaStore,
-  targetPath: string
+  targetPath: string,
+  extraAllowedRoots?: readonly string[]
 ): boolean => {
   let realTarget: string
   try {
@@ -355,10 +356,13 @@ export const isPathInsideConfiguredFolders = (
   } catch {
     return false
   }
-  const folders = store.listFolders()
-  return folders.some((folder) => {
+  const roots = [
+    ...store.listFolders().map((folder) => folder.path),
+    ...(extraAllowedRoots ?? []),
+  ]
+  return roots.some((rootPath) => {
     try {
-      const realRoot = realpathSync(folder.path)
+      const realRoot = realpathSync(rootPath)
       return (
         realTarget === realRoot ||
         realTarget.startsWith(`${realRoot}${path.sep}`)
@@ -371,7 +375,8 @@ export const isPathInsideConfiguredFolders = (
 
 const resolveMediaItemById = (
   store: MediaStore,
-  itemId: string
+  itemId: string,
+  extraAllowedRoots?: readonly string[]
 ): {
   id: string
   kind: MediaKind
@@ -381,7 +386,10 @@ const resolveMediaItemById = (
   mtimeMs: number
 } | null => {
   const decoded = decodeMediaItemPath(itemId)
-  if (!decoded || !isPathInsideConfiguredFolders(store, decoded)) {
+  if (
+    !decoded ||
+    !isPathInsideConfiguredFolders(store, decoded, extraAllowedRoots)
+  ) {
     return null
   }
   const name = path.basename(decoded)
@@ -1068,8 +1076,11 @@ const extractVideoSampleFrameBuffer = async (
 
 export const registerMediaTransferEndpoints = (
   app: AppHono,
-  store: MediaStore
+  store: MediaStore,
+  getExtraAllowedRoots?: () => string[]
 ): void => {
+  const resolveItem = (itemId: string) =>
+    resolveMediaItemById(store, itemId, getExtraAllowedRoots?.())
   app.get(`${API_BASE}/media/thumbs/file/:fileName`, (c) => {
     const fileName = c.req.param("fileName") ?? ""
     if (!isSafeThumbFileName(fileName)) {
@@ -1168,7 +1179,7 @@ export const registerMediaTransferEndpoints = (
 
   app.get(`${API_BASE}/media/samples/live/:itemId/:index`, async (c) => {
     const itemId = c.req.param("itemId") ?? ""
-    const item = resolveMediaItemById(store, itemId)
+    const item = resolveItem(itemId)
     if (item?.kind !== "videos") {
       return c.json({ message: "视频文件不存在" }, 404)
     }
@@ -1322,7 +1333,7 @@ export const registerMediaTransferEndpoints = (
   app.get(`${API_BASE}/media/thumb/:itemId`, async (c) => {
     const startedAt = performance.now()
     const itemId = c.req.param("itemId") ?? ""
-    const item = resolveMediaItemById(store, itemId)
+    const item = resolveItem(itemId)
     if (!item) {
       return c.json({ message: "媒体文件不存在" }, 404)
     }
@@ -1424,7 +1435,7 @@ export const registerMediaTransferEndpoints = (
     const thumbQueueActive = thumbQueue.activeCount
     const thumbQueuePending = thumbQueue.pendingCount
     const itemId = c.req.param("itemId") ?? ""
-    const item = resolveMediaItemById(store, itemId)
+    const item = resolveItem(itemId)
     const resolveMs = Math.round(performance.now() - startedAt)
     if (!item) {
       return c.json({ message: "媒体文件不存在" }, 404)
@@ -1456,7 +1467,7 @@ export const registerMediaTransferEndpoints = (
       return c.json({ message: "缺少下载条目 ID" }, 400)
     }
     const items = ids
-      .map((id) => resolveMediaItemById(store, id))
+      .map((id) => resolveItem(id))
       .filter((item): item is NonNullable<typeof item> => item !== null)
     if (items.length === 0) {
       return c.json({ message: "没有可下载的媒体文件" }, 404)
@@ -1630,6 +1641,7 @@ export const deleteMediaItemsSafe = async (
   ids: readonly string[],
   options?: {
     permanent?: boolean
+    extraAllowedRoots?: readonly string[]
     onDeletedPaths?: (paths: string[]) => void
   }
 ): Promise<{
@@ -1650,7 +1662,9 @@ export const deleteMediaItemsSafe = async (
       failed.push({ id, reason: "记录不存在" })
       continue
     }
-    if (!isPathInsideConfiguredFolders(store, decoded)) {
+    if (
+      !isPathInsideConfiguredFolders(store, decoded, options?.extraAllowedRoots)
+    ) {
       failed.push({ id, reason: "文件不在已配置目录内或已不存在" })
       continue
     }

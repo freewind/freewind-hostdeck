@@ -73,6 +73,24 @@ const CACHE_SCHEMA = `
     has_audio INTEGER,
     updated_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS media_dedup_cache (
+    path TEXT PRIMARY KEY,
+    size INTEGER NOT NULL,
+    mtime_ms INTEGER NOT NULL,
+    sample_hash TEXT,
+    full_hash TEXT,
+    visual_hash TEXT,
+    video_hashes_json TEXT,
+    width INTEGER,
+    height INTEGER,
+    duration_sec INTEGER,
+    bitrate INTEGER,
+    fps REAL,
+    video_codec TEXT,
+    taken_at_ms INTEGER,
+    has_exif INTEGER,
+    updated_at INTEGER NOT NULL
+  );
 `
 
 type FolderRow = {
@@ -433,10 +451,14 @@ export class MediaStore {
     const metaStmt = this.cacheDb.prepare(
       "DELETE FROM media_meta WHERE path = ?"
     )
+    const dedupStmt = this.cacheDb.prepare(
+      "DELETE FROM media_dedup_cache WHERE path = ?"
+    )
     this.cacheDb.exec("BEGIN")
     try {
       for (const filePath of paths) {
         metaStmt.run(filePath)
+        dedupStmt.run(filePath)
       }
       this.cacheDb.exec("COMMIT")
     } catch (error) {
@@ -445,6 +467,82 @@ export class MediaStore {
     }
     this.setFavorites(paths, false)
     this.setTrashed(paths, false)
+  }
+
+  getDedupCacheBatch(
+    items: readonly { path: string; size: number; mtimeMs: number }[]
+  ): Map<string, MediaDedupCacheRecord> {
+    const result = new Map<string, MediaDedupCacheRecord>()
+    if (items.length === 0) return result
+    const CHUNK_SIZE = 500
+    for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+      const slice = items.slice(i, i + CHUNK_SIZE)
+      const expected = new Map<string, { size: number; mtimeMs: number }>()
+      for (const item of slice) {
+        expected.set(item.path, {
+          size: item.size,
+          mtimeMs: Math.floor(item.mtimeMs),
+        })
+      }
+      const placeholders = slice.map(() => "?").join(", ")
+      const rows = this.cacheDb
+        .prepare(
+          `SELECT * FROM media_dedup_cache WHERE path IN (${placeholders})`
+        )
+        .all(...slice.map((item) => item.path)) as MediaDedupCacheRow[]
+      for (const row of rows) {
+        const exp = expected.get(row.path)
+        if (!exp) continue
+        if (row.size !== exp.size || row.mtime_ms !== exp.mtimeMs) continue
+        result.set(row.path, toDedupCacheRecord(row))
+      }
+    }
+    return result
+  }
+
+  upsertDedupCache(record: MediaDedupCacheRecord): void {
+    this.cacheDb
+      .prepare(
+        `INSERT INTO media_dedup_cache (
+          path, size, mtime_ms, sample_hash, full_hash, visual_hash,
+          video_hashes_json, width, height, duration_sec, bitrate, fps,
+          video_codec, taken_at_ms, has_exif, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(path) DO UPDATE SET
+          size = excluded.size,
+          mtime_ms = excluded.mtime_ms,
+          sample_hash = COALESCE(excluded.sample_hash, media_dedup_cache.sample_hash),
+          full_hash = COALESCE(excluded.full_hash, media_dedup_cache.full_hash),
+          visual_hash = COALESCE(excluded.visual_hash, media_dedup_cache.visual_hash),
+          video_hashes_json = COALESCE(excluded.video_hashes_json, media_dedup_cache.video_hashes_json),
+          width = COALESCE(excluded.width, media_dedup_cache.width),
+          height = COALESCE(excluded.height, media_dedup_cache.height),
+          duration_sec = COALESCE(excluded.duration_sec, media_dedup_cache.duration_sec),
+          bitrate = COALESCE(excluded.bitrate, media_dedup_cache.bitrate),
+          fps = COALESCE(excluded.fps, media_dedup_cache.fps),
+          video_codec = COALESCE(excluded.video_codec, media_dedup_cache.video_codec),
+          taken_at_ms = COALESCE(excluded.taken_at_ms, media_dedup_cache.taken_at_ms),
+          has_exif = COALESCE(excluded.has_exif, media_dedup_cache.has_exif),
+          updated_at = excluded.updated_at`
+      )
+      .run(
+        record.path,
+        record.size,
+        Math.floor(record.mtimeMs),
+        record.sampleHash,
+        record.fullHash,
+        record.visualHash,
+        record.videoHashes ? JSON.stringify(record.videoHashes) : null,
+        record.width,
+        record.height,
+        record.durationSec,
+        record.bitrate,
+        record.fps,
+        record.videoCodec,
+        record.takenAtMs,
+        record.hasExif === null ? null : record.hasExif ? 1 : 0,
+        record.updatedAt
+      )
   }
 
   /** 收藏以真实路径为主键，与索引、缓存解耦：重建索引不会丢收藏。 */
@@ -530,6 +628,9 @@ export class MediaStore {
     const normalized = dirPath.endsWith("/") ? dirPath.slice(0, -1) : dirPath
     this.cacheDb
       .prepare("DELETE FROM media_meta WHERE path = ? OR path LIKE ?")
+      .run(normalized, `${normalized}/%`)
+    this.cacheDb
+      .prepare("DELETE FROM media_dedup_cache WHERE path = ? OR path LIKE ?")
       .run(normalized, `${normalized}/%`)
     this.settingsDb
       .prepare("DELETE FROM media_favorite WHERE path = ? OR path LIKE ?")
@@ -717,6 +818,76 @@ const toSampleRecord = (row: MediaSampleRow): MediaSampleRecord => {
 }
 
 let sharedMediaStore: MediaStore | null = null
+
+export type MediaDedupCacheRecord = {
+  path: string
+  size: number
+  mtimeMs: number
+  sampleHash: string | null
+  fullHash: string | null
+  visualHash: string | null
+  videoHashes: string[] | null
+  width: number | null
+  height: number | null
+  durationSec: number | null
+  bitrate: number | null
+  fps: number | null
+  videoCodec: string | null
+  takenAtMs: number | null
+  hasExif: boolean | null
+  updatedAt: number
+}
+
+type MediaDedupCacheRow = {
+  path: string
+  size: number
+  mtime_ms: number
+  sample_hash: string | null
+  full_hash: string | null
+  visual_hash: string | null
+  video_hashes_json: string | null
+  width: number | null
+  height: number | null
+  duration_sec: number | null
+  bitrate: number | null
+  fps: number | null
+  video_codec: string | null
+  taken_at_ms: number | null
+  has_exif: number | null
+  updated_at: number
+}
+
+const toDedupCacheRecord = (row: MediaDedupCacheRow): MediaDedupCacheRecord => {
+  let videoHashes: string[] | null = null
+  if (row.video_hashes_json) {
+    try {
+      const parsed = JSON.parse(row.video_hashes_json) as unknown
+      if (Array.isArray(parsed)) {
+        videoHashes = parsed.filter((x): x is string => typeof x === "string")
+      }
+    } catch {
+      videoHashes = null
+    }
+  }
+  return {
+    path: row.path,
+    size: row.size,
+    mtimeMs: row.mtime_ms,
+    sampleHash: row.sample_hash,
+    fullHash: row.full_hash,
+    visualHash: row.visual_hash,
+    videoHashes,
+    width: row.width,
+    height: row.height,
+    durationSec: row.duration_sec,
+    bitrate: row.bitrate,
+    fps: row.fps,
+    videoCodec: row.video_codec,
+    takenAtMs: row.taken_at_ms,
+    hasExif: row.has_exif === null ? null : row.has_exif === 1,
+    updatedAt: row.updated_at,
+  }
+}
 
 export const getMediaStore = (): MediaStore => {
   sharedMediaStore ??= new MediaStore()

@@ -974,6 +974,16 @@ import type {
   DeleteMediaItemsResponseSchema,
   MediaBasicItemSchema,
   MediaCapabilitiesResponseSchema,
+  MediaDedupGroupSchema,
+  MediaDedupItemSchema,
+  MediaDedupMatchKindSchema,
+  MediaDedupRootSchema,
+  MediaDedupRootSourceSchema,
+  MediaDedupRootsResponseSchema,
+  MediaDedupScanBodySchema,
+  MediaDedupStageSchema,
+  MediaDedupStatusResponseSchema,
+  MediaDedupSummarySchema,
   MediaDirectoriesQuerySchema,
   MediaDirectoriesResponseSchema,
   MediaDirectoryItemSchema,
@@ -1084,6 +1094,20 @@ export type MediaSamplesRelinkResponse = z.infer<
 >
 export type MediaSamplesDeleteResponse = z.infer<
   typeof MediaSamplesDeleteResponseSchema
+>
+export type MediaDedupRootSource = z.infer<typeof MediaDedupRootSourceSchema>
+export type MediaDedupRoot = z.infer<typeof MediaDedupRootSchema>
+export type MediaDedupRootsResponse = z.infer<
+  typeof MediaDedupRootsResponseSchema
+>
+export type MediaDedupMatchKind = z.infer<typeof MediaDedupMatchKindSchema>
+export type MediaDedupScanBody = z.input<typeof MediaDedupScanBodySchema>
+export type MediaDedupItem = z.infer<typeof MediaDedupItemSchema>
+export type MediaDedupGroup = z.infer<typeof MediaDedupGroupSchema>
+export type MediaDedupStage = z.infer<typeof MediaDedupStageSchema>
+export type MediaDedupSummary = z.infer<typeof MediaDedupSummarySchema>
+export type MediaDedupStatusResponse = z.infer<
+  typeof MediaDedupStatusResponseSchema
 >
 export type MediaThumbCacheStats = z.infer<typeof MediaThumbCacheStatsSchema>
 export type MediaSettingsResponse = z.infer<typeof MediaSettingsResponseSchema>

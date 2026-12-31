@@ -117,6 +117,7 @@ import {
   type McpServersService,
 } from "./mcp-servers/service"
 import { getMcpServerStore } from "./mcp-servers/store"
+import { listLocalFileSyncPaths } from "./media/dedup"
 import {
   createMediaApp,
   registerMediaBasicItemsStreamEndpoint,
@@ -349,7 +350,12 @@ export const createApp = (injected?: {
     createSchedulesApp(schedulesRuntime),
     createPermissionsApp(injected?.permissions),
     createCertificatesApp(injected?.certificates),
-    createMediaApp(mediaStore, taskRuntime, injected?.fsIndex),
+    createMediaApp(
+      mediaStore,
+      taskRuntime,
+      injected?.fsIndex,
+      fileSyncRuntime.store
+    ),
     createMediaExportApp(mediaExportService),
     createChatExportApp(chatExportQqService),
     createNapcatApp(injected?.napcat),
@@ -394,7 +400,9 @@ export const createApp = (injected?: {
   registerCertificateDownloadEndpoint(apiApp, injected?.certificates)
   registerSoftwareRepoTransferEndpoints(apiApp, injected?.softwareRepoDir)
   registerStoreTransferEndpoints(apiApp, storeRepo)
-  registerMediaTransferEndpoints(apiApp, mediaStore)
+  registerMediaTransferEndpoints(apiApp, mediaStore, () =>
+    listLocalFileSyncPaths(fileSyncRuntime.store)
+  )
   registerMediaExportTransferEndpoints(apiApp, mediaExportService)
   registerChatExportDownloadEndpoints(apiApp, chatExportQqService)
   registerDownloadsTransferEndpoints(apiApp, downloadsService)

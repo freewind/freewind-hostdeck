@@ -435,3 +435,123 @@ export const MediaSamplesDeleteResponseSchema = z.object({
   freedBytes: z.number().int().min(0),
   message: z.string(),
 })
+
+export const MediaDedupRootSourceSchema = z.enum([
+  "media",
+  "file_sync_source",
+  "file_sync_target",
+])
+
+export const MediaDedupRootSchema = z.object({
+  id: z.string(),
+  path: z.string(),
+  label: z.string(),
+  source: MediaDedupRootSourceSchema,
+  spaceName: z.string().nullable(),
+  exists: z.boolean(),
+})
+
+export const MediaDedupRootsResponseSchema = z.object({
+  items: z.array(MediaDedupRootSchema),
+})
+
+export const MediaDedupMatchKindSchema = z.enum([
+  "exact",
+  "visual_high",
+  "visual_medium",
+])
+
+export const MediaDedupScanBodySchema = z.object({
+  roots: z.array(z.string().trim().min(1)).min(1, "请至少选择一个扫描目录"),
+  primaryRoots: z.array(z.string().trim().min(1)).default([]),
+  includePhotos: z.boolean().default(true),
+  includeVideos: z.boolean().default(true),
+  enableExact: z.boolean().default(true),
+  enableVisual: z.boolean().default(true),
+  photoMaxDistance: z.number().int().min(0).max(20).default(8),
+  videoMaxDistance: z.number().int().min(0).max(20).default(10),
+  forceRehash: z.boolean().default(false),
+})
+
+export const MediaDedupItemSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["photos", "videos"]),
+  path: z.string(),
+  dirPath: z.string(),
+  name: z.string(),
+  ext: z.string(),
+  size: z.number().int().min(0),
+  mtimeMs: z.number(),
+  width: z.number().int().nullable(),
+  height: z.number().int().nullable(),
+  durationSec: z.number().int().nullable(),
+  bitrate: z.number().int().nullable(),
+  fps: z.number().nullable(),
+  videoCodec: z.string().nullable(),
+  takenAtMs: z.number().nullable(),
+  hasExif: z.boolean().nullable(),
+  inPrimaryRoot: z.boolean(),
+  trashed: z.boolean(),
+  recommendedKeep: z.boolean(),
+  keepReasons: z.array(z.string()),
+  thumbPath: z.string(),
+  streamPath: z.string(),
+  hammingDistance: z.number().int().nullable(),
+})
+
+export const MediaDedupGroupSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["photos", "videos"]),
+  matchKind: MediaDedupMatchKindSchema,
+  label: z.string(),
+  reclaimableBytes: z.number().int().min(0),
+  maxDistance: z.number().int().nullable(),
+  items: z.array(MediaDedupItemSchema),
+})
+
+export const MediaDedupStageSchema = z.enum([
+  "idle",
+  "listing",
+  "exact_sample",
+  "exact_full",
+  "visual_photo",
+  "visual_video",
+  "grouping",
+  "done",
+  "cancelled",
+  "failed",
+])
+
+export const MediaDedupSummarySchema = z.object({
+  scannedFiles: z.number().int().min(0),
+  photoCount: z.number().int().min(0),
+  videoCount: z.number().int().min(0),
+  exactGroupCount: z.number().int().min(0),
+  visualGroupCount: z.number().int().min(0),
+  duplicateFilesCount: z.number().int().min(0),
+  reclaimableBytes: z.number().int().min(0),
+  cacheHits: z.number().int().min(0),
+  hashComputed: z.number().int().min(0),
+  failedFiles: z.number().int().min(0),
+})
+
+export const MediaDedupStatusResponseSchema = z.object({
+  running: z.boolean(),
+  stage: MediaDedupStageSchema,
+  stageLabel: z.string(),
+  progressDone: z.number().int().min(0),
+  progressTotal: z.number().int().min(0),
+  currentFile: z.string().nullable(),
+  startedAt: z.number().nullable(),
+  finishedAt: z.number().nullable(),
+  error: z.string().nullable(),
+  roots: z.array(z.string()),
+  primaryRoots: z.array(z.string()),
+  summary: MediaDedupSummarySchema,
+  groups: z.array(MediaDedupGroupSchema),
+  capabilities: z.object({
+    sharp: z.boolean(),
+    ffmpeg: z.boolean(),
+    ffprobe: z.boolean(),
+  }),
+})

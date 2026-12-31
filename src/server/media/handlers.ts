@@ -8,6 +8,7 @@ import {
   respondTaskOutcome,
 } from "@server/common/hono"
 import { PublicOperationError } from "@server/common/public-error"
+import type { FileSyncStore } from "@server/file-sync/store"
 import type { FreewindFsIndexClient } from "@server/fs-index/client"
 import type { TaskRuntime } from "@server/tasks/runtime"
 import {
@@ -23,6 +24,13 @@ import {
 import { API_BASE, ApiPath } from "@shared/api-path"
 import { mediaVideoSamplesTaskTarget } from "@shared/task-targets"
 import { stream, streamSSE } from "hono/streaming"
+import {
+  getMediaDedupStatus,
+  listLocalFileSyncPaths,
+  listMediaDedupRoots,
+  startMediaDedupScan,
+  stopMediaDedupScan,
+} from "./dedup"
 import {
   discoverMediaDirectoriesAsync,
   getMediaCapabilities,
@@ -81,7 +89,8 @@ export const resolveMediaFolderPath = (
 export const createMediaApp = (
   store: MediaStore,
   runtime: TaskRuntime,
-  fsIndex?: FreewindFsIndexClient
+  fsIndex?: FreewindFsIndexClient,
+  fileSyncStore?: FileSyncStore
 ) =>
   createDomainApp()
     .openapi(mediaRoutes.getMediaLibrary, async (c) => {
@@ -326,6 +335,7 @@ export const createMediaApp = (
       try {
         const result = await deleteMediaItemsSafe(store, body.ids, {
           permanent: body.permanent,
+          extraAllowedRoots: listLocalFileSyncPaths(fileSyncStore),
         })
         return c.json(result, 200)
       } catch (error) {
@@ -480,6 +490,39 @@ export const createMediaApp = (
       const { fingerprint } = c.req.valid("param")
       try {
         return c.json(deleteMediaSampleGroup(store, fingerprint), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.listMediaDedupRoots, (c) => {
+      try {
+        return c.json({ items: listMediaDedupRoots(store, fileSyncStore) }, 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.getMediaDedupStatus, async (c) => {
+      try {
+        return c.json(await getMediaDedupStatus(store), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.startMediaDedupScan, async (c) => {
+      const body = c.req.valid("json")
+      try {
+        const status = await startMediaDedupScan(store, body, {
+          fsIndex,
+          fileSyncStore,
+        })
+        return c.json(status, 202)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaRoutes.stopMediaDedupScan, async (c) => {
+      try {
+        return c.json(await stopMediaDedupScan(store), 200)
       } catch (error) {
         return respondPublicError(c, error)
       }

@@ -16,6 +16,7 @@ export type MediaSection =
   | "trash"
   | "thumbs"
   | "samples"
+  | "duplicates"
 
 export const useMediaSection = (): {
   section: MediaSection
@@ -35,7 +36,9 @@ export const useMediaSection = (): {
           ? "thumbs"
           : search.mediaSection === "samples"
             ? "samples"
-            : "library"
+            : search.mediaSection === "duplicates"
+              ? "duplicates"
+              : "library"
 
   return {
     section,

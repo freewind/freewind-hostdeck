@@ -6,6 +6,9 @@ import type {
   DeleteMediaItemsResponse,
   MediaBasicItem,
   MediaCapabilitiesResponse,
+  MediaDedupRootsResponse,
+  MediaDedupScanBody,
+  MediaDedupStatusResponse,
   MediaDirectoriesQueryInput,
   MediaDirectoriesResponse,
   MediaDiscoverResponse,
@@ -941,3 +944,40 @@ export const uploadMediaFile = (
     })
     request.send(file)
   })
+
+export const fetchMediaDedupRoots = async (options?: {
+  signal?: AbortSignal
+}): Promise<MediaDedupRootsResponse> =>
+  unwrapResponse<MediaDedupRootsResponse>(
+    await mediaApi.api.media.dedup.roots.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
+  )
+
+export const fetchMediaDedupStatus = async (options?: {
+  signal?: AbortSignal
+}): Promise<MediaDedupStatusResponse> =>
+  unwrapResponse<MediaDedupStatusResponse>(
+    await mediaApi.api.media.dedup.status.$get(
+      undefined,
+      options?.signal ? { init: { signal: options.signal } } : undefined
+    )
+  )
+
+export const startMediaDedupScan = async (
+  body: MediaDedupScanBody
+): Promise<MediaDedupStatusResponse> => {
+  assertWriteOnline()
+  return unwrapResponse<MediaDedupStatusResponse>(
+    await mediaApi.api.media.dedup.scan.$post({ json: body })
+  )
+}
+
+export const stopMediaDedupScan =
+  async (): Promise<MediaDedupStatusResponse> => {
+    assertWriteOnline()
+    return unwrapResponse<MediaDedupStatusResponse>(
+      await mediaApi.api.media.dedup.stop.$post()
+    )
+  }

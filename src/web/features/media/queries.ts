@@ -1,4 +1,5 @@
 import type {
+  MediaDedupScanBody,
   MediaItem,
   MediaLibraryResponse,
   UpdateMediaSettingsBody,
@@ -14,6 +15,8 @@ import {
   deleteMediaSampleGroup,
   deleteMediaThumbFile,
   discoverMediaFoldersStream,
+  fetchMediaDedupRoots,
+  fetchMediaDedupStatus,
   fetchMediaFolders,
   fetchMediaSamples,
   fetchMediaSamplesMap,
@@ -28,7 +31,9 @@ import {
   scanMediaLibraryStream,
   setMediaFavorites,
   setMediaTrashed,
+  startMediaDedupScan,
   startMediaThumbsPrewarm,
+  stopMediaDedupScan,
   stopMediaThumbsPrewarm,
   updateMediaSettings,
   uploadMediaFile,
@@ -54,6 +59,51 @@ export const mediaKeys = {
   thumbs: () => ["media", "thumbs"] as const,
   samples: () => ["media", "samples"] as const,
   samplesMap: () => ["media", "samples", "map"] as const,
+  dedupRoots: () => ["media", "dedup", "roots"] as const,
+  dedupStatus: () => ["media", "dedup", "status"] as const,
+}
+
+export const useMediaDedupRootsQuery = (enabled = true) =>
+  useQuery({
+    queryKey: mediaKeys.dedupRoots(),
+    queryFn: ({ signal }) => fetchMediaDedupRoots({ signal }),
+    enabled,
+  })
+
+export const useMediaDedupStatusQuery = (enabled = true) =>
+  useQuery({
+    queryKey: mediaKeys.dedupStatus(),
+    queryFn: ({ signal }) => fetchMediaDedupStatus({ signal }),
+    enabled,
+    refetchInterval: (query) => (query.state.data?.running ? 1_000 : false),
+  })
+
+export const useStartMediaDedupScan = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: MediaDedupScanBody) => startMediaDedupScan(body),
+    onSuccess: (data) => {
+      queryClient.setQueryData(mediaKeys.dedupStatus(), data)
+      toast.success("已开始后台查重扫描")
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
+}
+
+export const useStopMediaDedupScan = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => stopMediaDedupScan(),
+    onSuccess: (data) => {
+      queryClient.setQueryData(mediaKeys.dedupStatus(), data)
+      toast.success("已停止查重扫描")
+    },
+    onError: (error) => {
+      toast.error(describeError(error))
+    },
+  })
 }
 
 export const useMediaSettingsQuery = (enabled = true) =>

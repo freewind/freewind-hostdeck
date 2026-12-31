@@ -18,6 +18,9 @@ import {
   DeleteMediaItemsBodySchema,
   DeleteMediaItemsResponseSchema,
   MediaCapabilitiesResponseSchema,
+  MediaDedupRootsResponseSchema,
+  MediaDedupScanBodySchema,
+  MediaDedupStatusResponseSchema,
   MediaDirectoriesQuerySchema,
   MediaDirectoriesResponseSchema,
   MediaDiscoverResponseSchema,
@@ -376,6 +379,43 @@ export const mediaRoutes = {
         MediaSamplesDeleteResponseSchema,
         "已删除单个视频的样图组"
       ),
+      ...publicErrorResponses,
+    },
+  }),
+  listMediaDedupRoots: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.mediaDedupRoots),
+    summary: "获取可查重的媒体与重要资料目录列表",
+    responses: {
+      200: jsonContent(MediaDedupRootsResponseSchema, "可查重目录列表"),
+      ...publicErrorResponses,
+    },
+  }),
+  getMediaDedupStatus: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.mediaDedupStatus),
+    summary: "获取媒体查重任务状态与结果",
+    responses: {
+      200: jsonContent(MediaDedupStatusResponseSchema, "媒体查重状态与结果"),
+      ...publicErrorResponses,
+    },
+  }),
+  startMediaDedupScan: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaDedupScan),
+    summary: "启动后台媒体查重任务",
+    request: { body: jsonBody(MediaDedupScanBodySchema) },
+    responses: {
+      202: jsonContent(MediaDedupStatusResponseSchema, "已启动后台媒体查重"),
+      ...publicErrorResponses,
+    },
+  }),
+  stopMediaDedupScan: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaDedupStop),
+    summary: "停止后台媒体查重任务",
+    responses: {
+      200: jsonContent(MediaDedupStatusResponseSchema, "已请求停止查重"),
       ...publicErrorResponses,
     },
   }),

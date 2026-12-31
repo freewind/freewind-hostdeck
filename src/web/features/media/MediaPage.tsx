@@ -3,6 +3,7 @@ import { Switch } from "@freewind-ui/primitives/switch"
 import { Tabs, TabsList, TabsTrigger } from "@freewind-ui/primitives/tabs"
 import type { MediaKind } from "@shared/media"
 import {
+  CopyCheck,
   FileText,
   Film,
   Heart,
@@ -14,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react"
 import { useState } from "react"
+import { MediaDuplicatesPanel } from "./MediaDuplicatesPanel"
 import { MediaLibraryPanel } from "./MediaLibraryPanel"
 import { MediaSamplesPanel } from "./MediaSamplesPanel"
 import { MediaThumbsPanel } from "./MediaThumbsPanel"
@@ -90,11 +92,17 @@ export const MediaPageView = ({
                 <LayoutGrid aria-hidden="true" />
                 样图
               </TabsTrigger>
+              <TabsTrigger value="duplicates">
+                <CopyCheck aria-hidden="true" />
+                查重
+              </TabsTrigger>
             </TabsList>
           </Tabs>
         ) : null}
       </div>
-      {section === "thumbs" || section === "samples" ? null : (
+      {section === "thumbs" ||
+      section === "samples" ||
+      section === "duplicates" ? null : (
         <div className="flex flex-wrap items-center gap-3">
           <fieldset
             aria-label="筛选显示的媒体类型"
@@ -162,6 +170,8 @@ export const MediaPageView = ({
         <MediaThumbsPanel />
       ) : section === "samples" ? (
         <MediaSamplesPanel />
+      ) : section === "duplicates" ? (
+        <MediaDuplicatesPanel />
       ) : (
         <MediaLibraryPanel
           visibleKinds={kinds}
