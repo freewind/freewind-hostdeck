@@ -40,7 +40,6 @@ import {
 import { extractDouyinLinks, resolveDouyinShareLink } from "./douyin"
 import {
   checkDouyinLoginInEgo,
-  createEgoProfile,
   downloadDouyinVideosInEgo,
   listEgoBrowserStatus,
   openDouyinInEgo,
@@ -708,34 +707,22 @@ export class MediaExportService {
   }
 
   async getDouyinBrowserStatus() {
-    const settings = this.store.getSettings()
-    return listEgoBrowserStatus(settings.douyinEgoProfileId)
-  }
-
-  async createDouyinProfile(name: string) {
-    const created = await createEgoProfile(name)
-    this.store.updateSettings({ douyinEgoProfileId: created.profileId })
-    return created
+    return listEgoBrowserStatus()
   }
 
   async openDouyinBrowser() {
-    const settings = this.store.getSettings()
-    return openDouyinInEgo(settings.douyinEgoProfileId)
+    return openDouyinInEgo()
   }
 
   async checkDouyinBrowser() {
-    const settings = this.store.getSettings()
-    return checkDouyinLoginInEgo(settings.douyinEgoProfileId)
+    return checkDouyinLoginInEgo()
   }
 
   async startDouyinScan(
     body: MediaExportDouyinScanBody
   ): Promise<MediaExportJob> {
-    const settings = this.store.getSettings()
-    const profileId = settings.douyinEgoProfileId
     return this.startBackgroundJob("douyin_scan", null, async (ctx) => {
       const count = await scanDouyinFavoritesInEgo({
-        profileId,
         limit: body.limit,
         signal: ctx.signal,
         log: ctx.log,
@@ -744,7 +731,7 @@ export class MediaExportService {
           this.store.upsertDouyinItem({ ...item, position })
         },
       })
-      return `抖音收藏扫描完成（Ego Lite · ${profileId}）：新增/更新 ${count} 条视频`
+      return `抖音收藏扫描完成（Ego Lite 默认 Profile）：新增/更新 ${count} 条视频`
     })
   }
 
@@ -759,10 +746,8 @@ export class MediaExportService {
     if (items.length === 0) {
       throw new PublicOperationError(404, "未找到选中的抖音视频记录")
     }
-    const profileId = settings.douyinEgoProfileId
     return this.startBackgroundJob("douyin_export", null, async (ctx) => {
       const { ok, fail } = await downloadDouyinVideosInEgo({
-        profileId,
         items,
         outputDir: settings.douyinOutputDir,
         overwrite: Boolean(body.overwrite),
@@ -786,7 +771,7 @@ export class MediaExportService {
           })
         },
       })
-      return `抖音收藏下载完成（Ego Lite · ${profileId}）：成功 ${ok}，失败 ${fail}`
+      return `抖音收藏下载完成（Ego Lite 默认 Profile）：成功 ${ok}，失败 ${fail}`
     })
   }
 

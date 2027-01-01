@@ -24,7 +24,6 @@ export const DEFAULT_MEDIA_EXPORT_SETTINGS: MediaExportSettings = {
   deviceSerial: "",
   sodaOutputDir: path.join(os.homedir(), "Downloads", "汽水音乐导出"),
   douyinOutputDir: path.join(os.homedir(), "Downloads", "抖音收藏导出"),
-  douyinEgoProfileId: "Default",
   sodaQuality: "medium",
   autoMute: true,
   restoreVolume: true,
@@ -348,11 +347,6 @@ export class MediaExportStore {
           typeof parsed.douyinOutputDir === "string" && parsed.douyinOutputDir
             ? parsed.douyinOutputDir
             : DEFAULT_MEDIA_EXPORT_SETTINGS.douyinOutputDir,
-        douyinEgoProfileId:
-          typeof parsed.douyinEgoProfileId === "string" &&
-          parsed.douyinEgoProfileId.trim()
-            ? parsed.douyinEgoProfileId.trim()
-            : DEFAULT_MEDIA_EXPORT_SETTINGS.douyinEgoProfileId,
         sodaQuality: quality,
         autoMute:
           typeof parsed.autoMute === "boolean"
@@ -379,8 +373,6 @@ export class MediaExportStore {
           : current.deviceSerial,
       sodaOutputDir: patch.sodaOutputDir ?? current.sodaOutputDir,
       douyinOutputDir: patch.douyinOutputDir ?? current.douyinOutputDir,
-      douyinEgoProfileId:
-        patch.douyinEgoProfileId?.trim() || current.douyinEgoProfileId,
       sodaQuality: (patch.sodaQuality as SodaQuality) ?? current.sodaQuality,
       autoMute: patch.autoMute ?? current.autoMute,
       restoreVolume: patch.restoreVolume ?? current.restoreVolume,

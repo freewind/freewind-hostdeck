@@ -9,11 +9,7 @@ import {
   parseDouyinRouterData,
   parseDouyinWebAwemeItem,
 } from "./douyin"
-import {
-  buildDouyinSpaceName,
-  parseEgoImportResult,
-  parsePrefixedJsonLine,
-} from "./ego-douyin"
+import { DOUYIN_EGO_PROFILE_ID, DOUYIN_EGO_SPACE_NAME } from "./ego-douyin"
 import { findSafeDismissNode } from "./screen-guard"
 import { MediaExportService } from "./service"
 import { decryptSpadeA, parseSodaNetCacheDir } from "./soda"
@@ -178,35 +174,8 @@ adb-123456\t_adb-tls-connect._tcp\t192.168.1.92:41729`
       },
     ])
     expect(parseDouyinWebAwemeItem({})).toBeNull()
-    expect(buildDouyinSpaceName("Profile 1")).toBe("hostdeck:douyin:Profile 1")
-    expect(
-      parsePrefixedJsonLine<{ ok: boolean }>(
-        '__HOSTDECK_RESULT__ {"ok":true}',
-        "__HOSTDECK_RESULT__"
-      )
-    ).toEqual({ ok: true })
-    expect(
-      parsePrefixedJsonLine(
-        '[7 "hostdeck:douyin:Default" ready: p1]',
-        "__HOSTDECK_RESULT__"
-      )
-    ).toBeNull()
-
-    expect(
-      parseEgoImportResult(
-        '{"new_profile_dirs":["Profile 1"],"result_code_name":"success","success":true}\n'
-      )
-    ).toEqual({
-      success: true,
-      profileId: "Profile 1",
-      error: null,
-    })
-
-    expect(store.getSettings().douyinEgoProfileId).toBe("Default")
-    expect(
-      store.updateSettings({ douyinEgoProfileId: "Profile 2" })
-        .douyinEgoProfileId
-    ).toBe("Profile 2")
+    expect(DOUYIN_EGO_PROFILE_ID).toBe("Default")
+    expect(DOUYIN_EGO_SPACE_NAME).toBe("hostdeck:douyin:Default")
   })
 
   it("syncs local files and enforces export directory boundary", async () => {

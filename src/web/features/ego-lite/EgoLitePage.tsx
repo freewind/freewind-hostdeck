@@ -139,17 +139,6 @@ export const EgoLitePage = () => {
               <ExternalLink className="size-4" />
               打开任务空间
             </Button>
-            <Button
-              size="sm"
-              disabled={!status?.available}
-              onClick={() => {
-                setNewProfileName("")
-                setCreateOpen(true)
-              }}
-            >
-              <Plus className="size-4" />
-              新建 Profile
-            </Button>
             <RefreshButton
               loading={statusQuery.isFetching}
               onRefresh={() =>
@@ -248,11 +237,28 @@ export const EgoLitePage = () => {
         <TabsContent value="profiles" className="mt-4 flex flex-col gap-4">
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-base">已存在的 Profile</CardTitle>
-              <CardDescription>
-                不同 Profile 之间 Cookie / LocalStorage 完全隔离；同一 Profile
-                下的多个 TaskSpace 共享登录态。
-              </CardDescription>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base">已存在的 Profile</CardTitle>
+                  <CardDescription>
+                    不同 Profile 之间 Cookie / LocalStorage 完全隔离；同一
+                    Profile 下的多个 TaskSpace 共享登录态。
+                  </CardDescription>
+                </div>
+                <Button
+                  size="sm"
+                  disabled={
+                    !status?.available || mutations.createProfile.isPending
+                  }
+                  onClick={() => {
+                    setNewProfileName("")
+                    setCreateOpen(true)
+                  }}
+                >
+                  <Plus className="size-4" />
+                  新建 Profile
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               {statusQuery.isLoading ? (
@@ -262,7 +268,7 @@ export const EgoLitePage = () => {
                   <EmptyHeader>
                     <EmptyTitle>未检测到 Profile</EmptyTitle>
                     <EmptyDescription>
-                      确认 Ego Lite 已安装后，点击右上角「新建 Profile」。
+                      确认 Ego Lite 已安装后，点击「新建 Profile」创建。
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
@@ -542,7 +548,7 @@ export const EgoLitePage = () => {
             <Label htmlFor="ego-new-profile-name">Profile 名称</Label>
             <Input
               id="ego-new-profile-name"
-              placeholder="例如 Douyin、Shop、Test"
+              placeholder="例如 Work、Shop、Test"
               value={newProfileName}
               onChange={(e) => setNewProfileName(e.target.value)}
             />
@@ -562,7 +568,7 @@ export const EgoLitePage = () => {
                 )
               }}
             >
-              创建 Profile
+              {mutations.createProfile.isPending ? "创建中…" : "创建 Profile"}
             </Button>
           </DialogFooter>
         </DialogContent>

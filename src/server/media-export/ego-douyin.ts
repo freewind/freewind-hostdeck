@@ -4,14 +4,10 @@ import { PublicOperationError } from "@server/common/public-error"
 import {
   EGO_EVENT_PREFIX,
   EGO_RESULT_PREFIX,
-  findEgoBrowserBin,
   getEgoLiteService,
-  parseEgoImportResult,
-  parsePrefixedJsonLine,
   runEgoNodeScript,
 } from "@server/ego-lite/service"
 import type {
-  MediaExportCreateEgoProfileResponse,
   MediaExportDouyinBrowserCheckResponse,
   MediaExportDouyinBrowserOpenResponse,
   MediaExportDouyinBrowserStatus,
@@ -24,16 +20,12 @@ const DOUYIN_HOME_URL = "https://www.douyin.com/"
 const DOUYIN_FAVORITE_URL =
   "https://www.douyin.com/user/self?showTab=favorite_collection"
 
-export const buildDouyinSpaceName = (profileId: string): string =>
-  `hostdeck:douyin:${profileId.trim() || "Default"}`
+export const DOUYIN_EGO_PROFILE_ID = "Default"
+export const DOUYIN_EGO_SPACE_NAME = `hostdeck:douyin:${DOUYIN_EGO_PROFILE_ID}`
 
-export { findEgoBrowserBin, parseEgoImportResult, parsePrefixedJsonLine }
-
-const buildEnsureSpacePrelude = (profileId: string): string => {
-  const spaceName = buildDouyinSpaceName(profileId)
-  return `
-const PROFILE_ID = ${JSON.stringify(profileId)};
-const SPACE_NAME = ${JSON.stringify(spaceName)};
+const buildEnsureSpacePrelude = (): string => `
+const PROFILE_ID = ${JSON.stringify(DOUYIN_EGO_PROFILE_ID)};
+const SPACE_NAME = ${JSON.stringify(DOUYIN_EGO_SPACE_NAME)};
 const EVENT_PREFIX = ${JSON.stringify(EGO_EVENT_PREFIX)};
 const RESULT_PREFIX = ${JSON.stringify(EGO_RESULT_PREFIX)};
 const emitEvent = (payload) => console.log(EVENT_PREFIX + " " + JSON.stringify(payload));
@@ -43,7 +35,7 @@ const availableProfiles = await profiles();
 const matchedProfile = availableProfiles.find((p) => p.id === PROFILE_ID);
 if (!matchedProfile) {
   throw new Error(
-    "未在 Ego Lite 中找到 Profile「" + PROFILE_ID + "」。请先在 Ego Lite 管理页或右上角新建该 Profile，刷新后重新选择。"
+    "未在 Ego Lite 中找到默认 Profile「" + PROFILE_ID + "」，请确认 Ego Lite 已正常初始化。"
   );
 }
 
@@ -108,71 +100,51 @@ const readDouyinLoginState = async (page) => {
   };
 };
 `
-}
 
-export const createEgoProfile = async (
-  rawName: string
-): Promise<MediaExportCreateEgoProfileResponse> => {
-  const created = await getEgoLiteService().createProfile(rawName)
-  return {
-    profileId: created.profileId,
-    name: created.name,
-    spaceName: buildDouyinSpaceName(created.profileId),
-    message: `${created.message}并绑定给抖音`,
-  }
-}
-
-export const listEgoBrowserStatus = async (
-  configuredProfileId: string
-): Promise<MediaExportDouyinBrowserStatus> => {
-  const profileId = configuredProfileId.trim() || "Default"
-  const spaceName = buildDouyinSpaceName(profileId)
-  const status = await getEgoLiteService().getStatus()
-  if (!status.available) {
+export const listEgoBrowserStatus =
+  async (): Promise<MediaExportDouyinBrowserStatus> => {
+    const status = await getEgoLiteService().getStatus()
+    if (!status.available) {
+      return {
+        available: false,
+        profileId: DOUYIN_EGO_PROFILE_ID,
+        profileName: null,
+        spaceName: DOUYIN_EGO_SPACE_NAME,
+        activeSpace: null,
+        error: status.error,
+      }
+    }
+    const defaultProfile =
+      status.profiles.find((p) => p.id === DOUYIN_EGO_PROFILE_ID) ?? null
+    const activeSpace =
+      status.spaces.find((s) => s.name === DOUYIN_EGO_SPACE_NAME) ?? null
     return {
-      available: false,
-      configuredProfileId: profileId,
-      spaceName,
-      profiles: [],
-      activeSpace: null,
-      error: status.error,
+      available: true,
+      profileId: DOUYIN_EGO_PROFILE_ID,
+      profileName: defaultProfile?.name ?? null,
+      spaceName: DOUYIN_EGO_SPACE_NAME,
+      activeSpace: activeSpace
+        ? {
+            id: activeSpace.id,
+            name: activeSpace.name,
+            ownership: activeSpace.ownership,
+            profileId: activeSpace.profileId,
+            state: activeSpace.state,
+            tabTitles: activeSpace.recentTabTitles,
+          }
+        : null,
+      error: defaultProfile
+        ? null
+        : `未在 Ego Lite 中找到默认 Profile「${DOUYIN_EGO_PROFILE_ID}」`,
     }
   }
-  const activeSpace = status.spaces.find((s) => s.name === spaceName) ?? null
-  return {
-    available: true,
-    configuredProfileId: profileId,
-    spaceName,
-    profiles: status.profiles.map((p) => ({
-      id: p.id,
-      name: p.name,
-      isDefault: p.isDefault,
-    })),
-    activeSpace: activeSpace
-      ? {
-          id: activeSpace.id,
-          name: activeSpace.name,
-          ownership: activeSpace.ownership,
-          profileId: activeSpace.profileId,
-          state: activeSpace.state,
-          tabTitles: activeSpace.recentTabTitles,
-        }
-      : null,
-    error: status.profiles.some((p) => p.id === profileId)
-      ? null
-      : `未在 Ego Lite 中找到已配置的 Profile「${profileId}」，请重新选择或在 Ego Lite 中创建`,
-  }
-}
 
-export const openDouyinInEgo = async (
-  profileId: string
-): Promise<MediaExportDouyinBrowserOpenResponse> => {
-  const effectiveProfileId = profileId.trim() || "Default"
-  const spaceName = buildDouyinSpaceName(effectiveProfileId)
-  const res = await runEgoNodeScript<{ url: string }>({
-    timeoutMs: 30_000,
-    script: `
-${buildEnsureSpacePrelude(effectiveProfileId)}
+export const openDouyinInEgo =
+  async (): Promise<MediaExportDouyinBrowserOpenResponse> => {
+    const res = await runEgoNodeScript<{ url: string }>({
+      timeoutMs: 30_000,
+      script: `
+${buildEnsureSpacePrelude()}
 const { page } = await ensureSpaceAndPage();
 const currentUrl = await page.url();
 if (!/douyin\\.com/i.test(currentUrl || "")) {
@@ -181,28 +153,26 @@ if (!/douyin\\.com/i.test(currentUrl || "")) {
 const finalUrl = await page.url();
 emitResult({ url: finalUrl || ${JSON.stringify(DOUYIN_FAVORITE_URL)} });
 `,
-  })
-  return {
-    spaceName,
-    profileId: effectiveProfileId,
-    url: res.url,
-    message: `已在 Ego Lite（Profile：${effectiveProfileId}）打开抖音窗口，登录态将随 Profile 持久保存`,
+    })
+    return {
+      spaceName: DOUYIN_EGO_SPACE_NAME,
+      profileId: DOUYIN_EGO_PROFILE_ID,
+      url: res.url,
+      message: "已在 Ego Lite 默认 Profile 中打开抖音窗口，登录态将持久保存",
+    }
   }
-}
 
-export const checkDouyinLoginInEgo = async (
-  profileId: string
-): Promise<MediaExportDouyinBrowserCheckResponse> => {
-  const effectiveProfileId = profileId.trim() || "Default"
-  const res = await runEgoNodeScript<{
-    loggedIn: boolean
-    url: string
-    nickname: string | null
-    hasLoginModal: boolean
-  }>({
-    timeoutMs: 30_000,
-    script: `
-${buildEnsureSpacePrelude(effectiveProfileId)}
+export const checkDouyinLoginInEgo =
+  async (): Promise<MediaExportDouyinBrowserCheckResponse> => {
+    const res = await runEgoNodeScript<{
+      loggedIn: boolean
+      url: string
+      nickname: string | null
+      hasLoginModal: boolean
+    }>({
+      timeoutMs: 30_000,
+      script: `
+${buildEnsureSpacePrelude()}
 const { page } = await ensureSpaceAndPage();
 const currentUrl = await page.url();
 if (!/douyin\\.com/i.test(currentUrl || "")) {
@@ -212,16 +182,16 @@ if (!/douyin\\.com/i.test(currentUrl || "")) {
 const state = await readDouyinLoginState(page);
 emitResult(state);
 `,
-  })
-  return {
-    loggedIn: res.loggedIn,
-    url: res.url,
-    nickname: res.nickname,
-    message: res.loggedIn
-      ? `已登录抖音${res.nickname ? `（${res.nickname}）` : ""}，可直接扫描和下载收藏`
-      : "当前 Profile 未登录抖音，请点击「打开浏览器登录」在 Ego Lite 中扫码登录",
+    })
+    return {
+      loggedIn: res.loggedIn,
+      url: res.url,
+      nickname: res.nickname,
+      message: res.loggedIn
+        ? `已登录抖音${res.nickname ? `（${res.nickname}）` : ""}，可直接扫描和下载收藏`
+        : "当前 Ego Lite 默认 Profile 未登录抖音，请点击「打开浏览器登录」在浏览器中扫码登录",
+    }
   }
-}
 
 type ScanEvent =
   | { type: "log"; message: string }
@@ -229,21 +199,17 @@ type ScanEvent =
   | { type: "not_logged_in"; message: string }
 
 export const scanDouyinFavoritesInEgo = async (params: {
-  profileId: string
   limit: number
   signal: AbortSignal
   log: (msg: string) => void
   progress: (current: number, total: number, message: string) => void
   onItem: (item: ParsedDouyinShare, position: number) => void
 }): Promise<number> => {
-  const effectiveProfileId = params.profileId.trim() || "Default"
   const seenIds = new Set<string>()
   let notLoggedInMessage: string | null = null
   const totalTarget = params.limit > 0 ? params.limit : 0
 
-  params.log(
-    `正在使用 Ego Lite Profile「${effectiveProfileId}」打开抖音收藏页面…`
-  )
+  params.log("正在使用 Ego Lite 默认 Profile 打开抖音收藏页面…")
   params.progress(0, totalTarget, "正在打开 Ego Lite 抖音收藏页…")
 
   await runEgoNodeScript<{ done: boolean }, ScanEvent>({
@@ -282,7 +248,7 @@ export const scanDouyinFavoritesInEgo = async (params: {
       }
     },
     script: `
-${buildEnsureSpacePrelude(effectiveProfileId)}
+${buildEnsureSpacePrelude()}
 const LIMIT = ${JSON.stringify(params.limit)};
 const FAVORITE_URL = ${JSON.stringify(DOUYIN_FAVORITE_URL)};
 const COLLECTION_RE = /\\/aweme\\/v1\\/web\\/(?:aweme\\/listcollection|collects\\/video\\/list)/i;
@@ -397,7 +363,6 @@ type DownloadEvent =
   | { type: "failed"; awemeId: string; error: string }
 
 export const downloadDouyinVideosInEgo = async (params: {
-  profileId: string
   items: StoredDouyinItem[]
   outputDir: string
   overwrite: boolean
@@ -417,7 +382,6 @@ export const downloadDouyinVideosInEgo = async (params: {
   onFailed: (awemeId: string, error: string) => void
 }): Promise<{ ok: number; fail: number }> => {
   mkdirSync(params.outputDir, { recursive: true })
-  const effectiveProfileId = params.profileId.trim() || "Default"
   let ok = 0
   let fail = 0
   let doneCount = 0
@@ -477,7 +441,7 @@ export const downloadDouyinVideosInEgo = async (params: {
   }
 
   params.log(
-    `正在通过 Ego Lite Profile「${effectiveProfileId}」下载 ${pendingItems.length} 条视频…`
+    `正在通过 Ego Lite 默认 Profile 下载 ${pendingItems.length} 条视频…`
   )
 
   await runEgoNodeScript<{ done: boolean }, DownloadEvent>({
@@ -524,7 +488,7 @@ export const downloadDouyinVideosInEgo = async (params: {
     },
     script: `
 const fs = await import("node:fs");
-${buildEnsureSpacePrelude(effectiveProfileId)}
+${buildEnsureSpacePrelude()}
 const ITEMS = ${JSON.stringify(pendingItems)};
 const DETAIL_RE = /\\/aweme\\/v1\\/web\\/aweme\\/detail\\//i;
 

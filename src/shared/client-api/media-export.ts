@@ -2,8 +2,6 @@ import type {
   ActionResponse,
   MediaExportConnectBody,
   MediaExportConnectResponse,
-  MediaExportCreateEgoProfileBody,
-  MediaExportCreateEgoProfileResponse,
   MediaExportDeleteSodaPlaylistsBody,
   MediaExportDeleteSodaPlaylistsResponse,
   MediaExportDouyinAddLinksBody,
@@ -101,15 +99,6 @@ export const fetchDouyinBrowserStatus =
     unwrapResponse<MediaExportDouyinBrowserStatus>(
       await mediaExportApi.api["media-export"].douyin.browser.$get()
     )
-
-export const createDouyinEgoProfile = async (
-  body: MediaExportCreateEgoProfileBody
-): Promise<MediaExportCreateEgoProfileResponse> =>
-  unwrapResponse<MediaExportCreateEgoProfileResponse>(
-    await mediaExportApi.api["media-export"].douyin.browser.profiles.$post({
-      json: body,
-    })
-  )
 
 export const openDouyinBrowser =
   async (): Promise<MediaExportDouyinBrowserOpenResponse> =>

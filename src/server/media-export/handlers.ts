@@ -96,16 +96,6 @@ export const createMediaExportApp = (
         return respondPublicError(c, error)
       }
     })
-    .openapi(mediaExportRoutes.createDouyinProfile, async (c) => {
-      try {
-        return c.json(
-          await service.createDouyinProfile(c.req.valid("json").name),
-          201
-        )
-      } catch (error) {
-        return respondPublicError(c, error)
-      }
-    })
     .openapi(mediaExportRoutes.openDouyinBrowser, async (c) => {
       try {
         return c.json(await service.openDouyinBrowser(), 200)

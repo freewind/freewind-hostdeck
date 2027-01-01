@@ -77,7 +77,6 @@ import {
   Globe,
   Link2,
   ListMusic,
-  Plus,
   ScanLine,
   Settings2,
   ShieldCheck,
@@ -114,8 +113,6 @@ export const DouyinExportPage = () => {
 
   const [activeTab, setActiveTab] = useState("items")
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [createProfileOpen, setCreateProfileOpen] = useState(false)
-  const [newProfileName, setNewProfileName] = useState("Douyin")
   const [draftSettings, setDraftSettings] =
     useState<MediaExportSettings | null>(null)
 
@@ -142,11 +139,6 @@ export const DouyinExportPage = () => {
       ),
     [jobsQuery.data?.items]
   )
-
-  const configuredProfileId =
-    browser?.configuredProfileId ??
-    status?.settings.douyinEgoProfileId ??
-    "Default"
 
   const loginCheckResult = mutations.checkBrowser.data
 
@@ -175,7 +167,7 @@ export const DouyinExportPage = () => {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
       <PageHeader
         title="抖音收藏导出"
-        description="使用 Ego Lite 中指定的浏览器 Profile 复用登录态，直接通过浏览器扫描并下载收藏视频"
+        description="使用 Ego Lite 默认浏览器 Profile 复用登录态，直接通过浏览器扫描并下载收藏视频"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -206,19 +198,21 @@ export const DouyinExportPage = () => {
         }
       />
 
-      {/* Ego Lite 浏览器与 Profile */}
+      {/* Ego Lite 浏览器 */}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Globe className="size-4 text-muted-foreground" />
-              <CardTitle className="text-base">
-                Ego Lite 浏览器与 Profile
-              </CardTitle>
+              <CardTitle className="text-base">Ego Lite 浏览器</CardTitle>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={browser?.available ? "secondary" : "destructive"}>
                 Ego Lite {browser?.available ? "就绪" : "不可用"}
+              </Badge>
+              <Badge variant="outline">
+                默认 Profile
+                {browser?.profileName ? `：${browser.profileName}` : ""}
               </Badge>
               {browser?.activeSpace ? (
                 <Badge variant="outline">
@@ -243,9 +237,8 @@ export const DouyinExportPage = () => {
             </div>
           </div>
           <CardDescription>
-            登录态随所选 Ego Lite Profile 持久保存，重启 HostDeck
-            或浏览器后无需重新登录。不同 Profile 之间 Cookie
-            完全隔离，可直接点击「新建 Profile」创建专属环境。
+            直接复用 Ego Lite 默认 Profile（{browser?.profileId ?? "Default"}
+            ），登录态持久保存，重启 HostDeck 或浏览器后无需重新登录。
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
@@ -253,58 +246,11 @@ export const DouyinExportPage = () => {
             <Skeleton className="h-10 w-full" />
           ) : (
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div className="flex flex-wrap items-center gap-2">
-                <Label
-                  htmlFor="dy-ego-profile"
-                  className="whitespace-nowrap text-xs text-muted-foreground"
-                >
-                  浏览器 Profile
-                </Label>
-                <Select
-                  value={configuredProfileId}
-                  disabled={
-                    !browser?.available ||
-                    browser.profiles.length === 0 ||
-                    mutations.saveSettings.isPending
-                  }
-                  onValueChange={(val) => {
-                    if (!val) return
-                    mutations.saveSettings.mutate({ douyinEgoProfileId: val })
-                  }}
-                >
-                  <SelectTrigger id="dy-ego-profile" className="w-64">
-                    <SelectValue placeholder="选择 Ego Lite Profile" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(browser?.profiles ?? []).map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}（{p.id}）{p.isDefault ? " · 默认" : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <span className="text-xs text-muted-foreground">
-                  空间标识：
-                  {browser?.spaceName ??
-                    `hostdeck:douyin:${configuredProfileId}`}
-                </span>
-              </div>
+              <span className="text-xs text-muted-foreground">
+                空间标识：{browser?.spaceName ?? "hostdeck:douyin:Default"}
+              </span>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={
-                    !browser?.available || mutations.createProfile.isPending
-                  }
-                  onClick={() => {
-                    setNewProfileName("Douyin")
-                    setCreateProfileOpen(true)
-                  }}
-                >
-                  <Plus className="size-4" />
-                  新建 Profile
-                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -367,7 +313,7 @@ export const DouyinExportPage = () => {
                   从 Ego Lite 扫描收藏
                 </CardTitle>
                 <CardDescription>
-                  在绑定的浏览器 Profile
+                  在 Ego Lite 默认 Profile
                   中打开「我的收藏」，拦截页面响应并自动滚动加载
                 </CardDescription>
               </CardHeader>
@@ -619,55 +565,11 @@ export const DouyinExportPage = () => {
         </TabsContent>
       </Tabs>
 
-      <Dialog open={createProfileOpen} onOpenChange={setCreateProfileOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>新建隔离 Ego Lite Profile</DialogTitle>
-            <DialogDescription>
-              通过 CLI 增量添加一个全新干净的浏览器 Profile（不重启 Ego
-              Lite，不影响现有 Default 账号），创建后自动绑定给抖音收藏导出。
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-1.5 py-2">
-            <Label htmlFor="me-dy-new-profile-name">Profile 名称</Label>
-            <Input
-              id="me-dy-new-profile-name"
-              placeholder="例如 Douyin"
-              value={newProfileName}
-              onChange={(e) => setNewProfileName(e.target.value)}
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setCreateProfileOpen(false)}
-            >
-              取消
-            </Button>
-            <Button
-              disabled={
-                !newProfileName.trim() || mutations.createProfile.isPending
-              }
-              onClick={() => {
-                mutations.createProfile.mutate(
-                  { name: newProfileName.trim() },
-                  { onSuccess: () => setCreateProfileOpen(false) }
-                )
-              }}
-            >
-              创建并绑定
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>抖音导出设置</DialogTitle>
-            <DialogDescription>
-              配置视频保存目录与复用的 Ego Lite 浏览器 Profile
-            </DialogDescription>
+            <DialogDescription>配置视频本地保存目录</DialogDescription>
           </DialogHeader>
           {draftSettings ? (
             <div className="flex flex-col gap-4 py-2">
@@ -683,23 +585,6 @@ export const DouyinExportPage = () => {
                     })
                   }
                 />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="me-dy-profile-id">Ego Lite Profile ID</Label>
-                <Input
-                  id="me-dy-profile-id"
-                  value={draftSettings.douyinEgoProfileId}
-                  onChange={(e) =>
-                    setDraftSettings({
-                      ...draftSettings,
-                      douyinEgoProfileId: e.target.value,
-                    })
-                  }
-                />
-                <p className="text-xs text-muted-foreground">
-                  需与 Ego Lite 中已存在的 Profile ID 一致（如 Default 或新建的
-                  Profile 目录名），登录态会随该 Profile 长期保存。
-                </p>
               </div>
             </div>
           ) : null}

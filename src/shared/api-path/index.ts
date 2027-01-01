@@ -132,7 +132,6 @@ export const ApiPath = {
   mediaExportSodaExport: `${API_BASE}/media-export/soda/export`,
   mediaExportDouyinItems: `${API_BASE}/media-export/douyin/items`,
   mediaExportDouyinBrowser: `${API_BASE}/media-export/douyin/browser`,
-  mediaExportDouyinBrowserProfiles: `${API_BASE}/media-export/douyin/browser/profiles`,
   mediaExportDouyinBrowserOpen: `${API_BASE}/media-export/douyin/browser/open`,
   mediaExportDouyinBrowserCheck: `${API_BASE}/media-export/douyin/browser/check`,
   mediaExportDouyinScan: `${API_BASE}/media-export/douyin/scan`,

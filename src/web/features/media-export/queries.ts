@@ -7,7 +7,6 @@ import {
   cancelMediaExportJob,
   checkDouyinBrowser,
   connectMediaExportDevice,
-  createDouyinEgoProfile,
   deleteMediaExportDouyinItem,
   deleteMediaExportSodaPlaylists,
   exportMediaExportDouyin,
@@ -157,15 +156,6 @@ export const useMediaExportMutations = () => {
     onError: (err) => toast.error(describeError(err)),
   })
 
-  const createProfile = useMutation({
-    mutationFn: createDouyinEgoProfile,
-    onSuccess: (res) => {
-      toast.success(res.message)
-      invalidateAll()
-    },
-    onError: (err) => toast.error(describeError(err)),
-  })
-
   const openBrowser = useMutation({
     mutationFn: openDouyinBrowser,
     onSuccess: (res) => {
@@ -252,7 +242,6 @@ export const useMediaExportMutations = () => {
     scanSoda,
     exportSoda,
     deleteSodaPlaylists,
-    createProfile,
     openBrowser,
     checkBrowser,
     scanDouyin,
