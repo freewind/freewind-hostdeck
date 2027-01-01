@@ -4,11 +4,16 @@ import { ActionResponseSchema } from "../schemas/common"
 import {
   MediaExportConnectBodySchema,
   MediaExportConnectResponseSchema,
+  MediaExportCreateEgoProfileBodySchema,
+  MediaExportCreateEgoProfileResponseSchema,
   MediaExportDeleteDouyinQuerySchema,
   MediaExportDeleteSodaPlaylistsBodySchema,
   MediaExportDeleteSodaPlaylistsResponseSchema,
   MediaExportDouyinAddLinksBodySchema,
   MediaExportDouyinAddLinksResponseSchema,
+  MediaExportDouyinBrowserCheckResponseSchema,
+  MediaExportDouyinBrowserOpenResponseSchema,
+  MediaExportDouyinBrowserStatusSchema,
   MediaExportDouyinExportBodySchema,
   MediaExportDouyinItemParamsSchema,
   MediaExportDouyinItemsQuerySchema,
@@ -131,10 +136,56 @@ export const mediaExportRoutes = {
       ...errors,
     },
   }),
+  getDouyinBrowserStatus: createRoute({
+    method: "get",
+    path: toOpenApiPath(ApiPath.mediaExportDouyinBrowser),
+    summary: "获取 Ego Lite 浏览器状态、可用 Profile 与抖音任务空间信息",
+    responses: {
+      200: jsonContent(
+        MediaExportDouyinBrowserStatusSchema,
+        "Ego Lite 浏览器状态"
+      ),
+      ...errors,
+    },
+  }),
+  createDouyinProfile: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaExportDouyinBrowserProfiles),
+    summary: "在 Ego Lite 中增量新建一个隔离的专属 Profile 并自动绑定给抖音",
+    request: { body: jsonBody(MediaExportCreateEgoProfileBodySchema) },
+    responses: {
+      201: jsonContent(
+        MediaExportCreateEgoProfileResponseSchema,
+        "已新建并绑定的 Profile"
+      ),
+      ...errors,
+    },
+  }),
+  openDouyinBrowser: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaExportDouyinBrowserOpen),
+    summary: "使用绑定的 Ego Lite Profile 打开抖音浏览器窗口（供登录或查看）",
+    responses: {
+      200: jsonContent(MediaExportDouyinBrowserOpenResponseSchema, "打开结果"),
+      ...errors,
+    },
+  }),
+  checkDouyinBrowser: createRoute({
+    method: "post",
+    path: toOpenApiPath(ApiPath.mediaExportDouyinBrowserCheck),
+    summary: "检测绑定 Ego Lite Profile 的抖音登录态",
+    responses: {
+      200: jsonContent(
+        MediaExportDouyinBrowserCheckResponseSchema,
+        "登录态检测结果"
+      ),
+      ...errors,
+    },
+  }),
   scanDouyin: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaExportDouyinScan),
-    summary: "启动后台任务扫描手机抖音收藏视频并解析元数据",
+    summary: "启动后台任务通过 Ego Lite 浏览器扫描抖音收藏视频并入库",
     request: { body: jsonBody(MediaExportDouyinScanBodySchema) },
     responses: {
       202: jsonContent(MediaExportJobSchema, "已受理的扫描任务"),
@@ -154,7 +205,7 @@ export const mediaExportRoutes = {
   exportDouyin: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.mediaExportDouyinExport),
-    summary: "启动后台任务批量下载勾选的抖音视频",
+    summary: "启动后台任务通过 Ego Lite 浏览器批量下载勾选的抖音视频",
     request: { body: jsonBody(MediaExportDouyinExportBodySchema) },
     responses: {
       202: jsonContent(MediaExportJobSchema, "已受理的导出任务"),

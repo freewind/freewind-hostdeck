@@ -42,6 +42,7 @@ export const MediaExportSettingsSchema = z.object({
   deviceSerial: z.string(),
   sodaOutputDir: z.string().min(1),
   douyinOutputDir: z.string().min(1),
+  douyinEgoProfileId: z.string().min(1),
   sodaQuality: z.enum(SODA_QUALITIES),
   autoMute: z.boolean(),
   restoreVolume: z.boolean(),
@@ -51,6 +52,7 @@ export const UpdateMediaExportSettingsBodySchema = z.object({
   deviceSerial: z.string().optional(),
   sodaOutputDir: z.string().trim().min(1).optional(),
   douyinOutputDir: z.string().trim().min(1).optional(),
+  douyinEgoProfileId: z.string().trim().min(1).optional(),
   sodaQuality: z.enum(SODA_QUALITIES).optional(),
   autoMute: z.boolean().optional(),
   restoreVolume: z.boolean().optional(),
@@ -210,10 +212,57 @@ export const MediaExportDouyinItemsResponseSchema = z.object({
   items: z.array(MediaExportDouyinItemSchema),
 })
 
+export const MediaExportEgoProfileSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  isDefault: z.boolean(),
+})
+
+export const MediaExportEgoSpaceSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  ownership: z.string(),
+  profileId: z.string(),
+  state: z.string(),
+  tabTitles: z.array(z.string()),
+})
+
+export const MediaExportDouyinBrowserStatusSchema = z.object({
+  available: z.boolean(),
+  configuredProfileId: z.string(),
+  spaceName: z.string(),
+  profiles: z.array(MediaExportEgoProfileSchema),
+  activeSpace: MediaExportEgoSpaceSchema.nullable(),
+  error: z.string().nullable(),
+})
+
+export const MediaExportDouyinBrowserOpenResponseSchema = z.object({
+  spaceName: z.string(),
+  profileId: z.string(),
+  url: z.string(),
+  message: z.string(),
+})
+
+export const MediaExportDouyinBrowserCheckResponseSchema = z.object({
+  loggedIn: z.boolean(),
+  url: z.string(),
+  nickname: z.string().nullable(),
+  message: z.string(),
+})
+
+export const MediaExportCreateEgoProfileBodySchema = z.object({
+  name: z.string().trim().min(1).max(40).default("Douyin"),
+})
+
+export const MediaExportCreateEgoProfileResponseSchema = z.object({
+  profileId: z.string(),
+  name: z.string(),
+  spaceName: z.string(),
+  message: z.string(),
+})
+
 export const MediaExportDouyinScanBodySchema = z.object({
-  deviceSerial: z.string().optional(),
   limit: z.number().int().min(0).max(500).default(20),
-  startFromTop: z.boolean().default(true),
 })
 
 export const MediaExportDouyinAddLinksBodySchema = z.object({
@@ -300,6 +349,23 @@ export type MediaExportDouyinItemsQuery = z.infer<
 >
 export type MediaExportDouyinItemsResponse = z.infer<
   typeof MediaExportDouyinItemsResponseSchema
+>
+export type MediaExportEgoProfile = z.infer<typeof MediaExportEgoProfileSchema>
+export type MediaExportEgoSpace = z.infer<typeof MediaExportEgoSpaceSchema>
+export type MediaExportDouyinBrowserStatus = z.infer<
+  typeof MediaExportDouyinBrowserStatusSchema
+>
+export type MediaExportDouyinBrowserOpenResponse = z.infer<
+  typeof MediaExportDouyinBrowserOpenResponseSchema
+>
+export type MediaExportDouyinBrowserCheckResponse = z.infer<
+  typeof MediaExportDouyinBrowserCheckResponseSchema
+>
+export type MediaExportCreateEgoProfileBody = z.infer<
+  typeof MediaExportCreateEgoProfileBodySchema
+>
+export type MediaExportCreateEgoProfileResponse = z.infer<
+  typeof MediaExportCreateEgoProfileResponseSchema
 >
 export type MediaExportDouyinScanBody = z.infer<
   typeof MediaExportDouyinScanBodySchema

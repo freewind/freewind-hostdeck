@@ -28,6 +28,7 @@ export {
   LINUX_QQ_CONTAINER_LABEL_VALUE,
 } from "./schemas/docker"
 export * from "./schemas/downloads"
+export * from "./schemas/ego-lite"
 export * from "./schemas/file-sync"
 export type {
   CrossHostTransferBody,

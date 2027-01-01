@@ -58,6 +58,7 @@ import { DashboardPage } from "@web/features/dashboard/DashboardPage"
 import { DatabasePage } from "@web/features/database/DatabasePage"
 import { DockerPage } from "@web/features/docker/DockerPage"
 import { DownloadsPage } from "@web/features/downloads/DownloadsPage"
+import { EgoLitePage } from "@web/features/ego-lite/EgoLitePage"
 import { GlobalFileSyncPage } from "@web/features/file-sync/GlobalFileSyncPage"
 import { FilesPage, GlobalFilesPage } from "@web/features/files"
 import { FirewallPage } from "@web/features/firewall/FirewallPage"
@@ -112,7 +113,8 @@ import { LinuxQqPage } from "@web/features/linux-qq/LinuxQqPage"
 import { McpBridgePage } from "@web/features/mcp-bridge/McpBridgePage"
 import { McpServersPage } from "@web/features/mcp-servers/McpServersPage"
 import { MediaPage } from "@web/features/media/MediaPage"
-import { MediaExportPage } from "@web/features/media-export/MediaExportPage"
+import { DouyinExportPage } from "@web/features/media-export/DouyinExportPage"
+import { SodaExportPage } from "@web/features/media-export/SodaExportPage"
 import { ModemPage } from "@web/features/modem/ModemPage"
 import { NapcatPage } from "@web/features/napcat/NapcatPage"
 import { NetworkPage, type NetworkTab } from "@web/features/network/NetworkPage"
@@ -1040,9 +1042,11 @@ export const App = () => {
                         {feature === "google" ? <GooglePage /> : null}
                         {feature === "flclash" ? <FlClashPage /> : null}
                         {feature === "urlcap" ? <UrlcapPage /> : null}
-                        {feature === "media-export" ? (
-                          <MediaExportPage />
+                        {feature === "soda-export" ? <SodaExportPage /> : null}
+                        {feature === "douyin-export" ? (
+                          <DouyinExportPage />
                         ) : null}
+                        {feature === "ego-lite" ? <EgoLitePage /> : null}
                         {feature === "chat-export" ? <ChatExportPage /> : null}
                         {feature === "napcat" ? (
                           <NapcatPage

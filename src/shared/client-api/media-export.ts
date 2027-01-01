@@ -2,10 +2,15 @@ import type {
   ActionResponse,
   MediaExportConnectBody,
   MediaExportConnectResponse,
+  MediaExportCreateEgoProfileBody,
+  MediaExportCreateEgoProfileResponse,
   MediaExportDeleteSodaPlaylistsBody,
   MediaExportDeleteSodaPlaylistsResponse,
   MediaExportDouyinAddLinksBody,
   MediaExportDouyinAddLinksResponse,
+  MediaExportDouyinBrowserCheckResponse,
+  MediaExportDouyinBrowserOpenResponse,
+  MediaExportDouyinBrowserStatus,
   MediaExportDouyinExportBody,
   MediaExportDouyinItemsQuery,
   MediaExportDouyinItemsResponse,
@@ -90,6 +95,33 @@ export const exportMediaExportSoda = async (
   unwrapResponse<MediaExportJob>(
     await mediaExportApi.api["media-export"].soda.export.$post({ json: body })
   )
+
+export const fetchDouyinBrowserStatus =
+  async (): Promise<MediaExportDouyinBrowserStatus> =>
+    unwrapResponse<MediaExportDouyinBrowserStatus>(
+      await mediaExportApi.api["media-export"].douyin.browser.$get()
+    )
+
+export const createDouyinEgoProfile = async (
+  body: MediaExportCreateEgoProfileBody
+): Promise<MediaExportCreateEgoProfileResponse> =>
+  unwrapResponse<MediaExportCreateEgoProfileResponse>(
+    await mediaExportApi.api["media-export"].douyin.browser.profiles.$post({
+      json: body,
+    })
+  )
+
+export const openDouyinBrowser =
+  async (): Promise<MediaExportDouyinBrowserOpenResponse> =>
+    unwrapResponse<MediaExportDouyinBrowserOpenResponse>(
+      await mediaExportApi.api["media-export"].douyin.browser.open.$post()
+    )
+
+export const checkDouyinBrowser =
+  async (): Promise<MediaExportDouyinBrowserCheckResponse> =>
+    unwrapResponse<MediaExportDouyinBrowserCheckResponse>(
+      await mediaExportApi.api["media-export"].douyin.browser.check.$post()
+    )
 
 export const fetchMediaExportDouyinItems = async (
   query: MediaExportDouyinItemsQuery = {}

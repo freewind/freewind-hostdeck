@@ -20,6 +20,7 @@ import type { databaseBackupRoutes } from "./routes/database-backups"
 import type { disksRoutes } from "./routes/disks"
 import type { dockerRoutes } from "./routes/docker"
 import type { downloadsRoutes } from "./routes/downloads"
+import type { egoLiteRoutes } from "./routes/ego-lite"
 import type { fileSyncRoutes } from "./routes/file-sync"
 import type { filesRoutes } from "./routes/files"
 import type { firewallRoutes } from "./routes/firewall"
@@ -118,6 +119,7 @@ export type ContractDomainApps = {
   databaseBackups: ContractApp<typeof databaseBackupRoutes>
   docker: ContractApp<typeof dockerRoutes>
   downloads: ContractApp<typeof downloadsRoutes>
+  egoLite: ContractApp<typeof egoLiteRoutes>
   android: ContractApp<typeof androidRoutes>
   ios: ContractApp<typeof iosRoutes>
   frp: ContractApp<typeof frpRoutes>

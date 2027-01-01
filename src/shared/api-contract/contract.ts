@@ -18,6 +18,7 @@ import { databaseBackupRoutes } from "./routes/database-backups"
 import { disksRoutes } from "./routes/disks"
 import { dockerRoutes } from "./routes/docker"
 import { downloadsRoutes } from "./routes/downloads"
+import { egoLiteRoutes } from "./routes/ego-lite"
 import { fileSyncRoutes } from "./routes/file-sync"
 import { filesRoutes } from "./routes/files"
 import { firewallRoutes } from "./routes/firewall"
@@ -77,6 +78,7 @@ export const openApiRoutes = {
   ...routeTraceRoutes,
   ...dockerRoutes,
   ...downloadsRoutes,
+  ...egoLiteRoutes,
   ...androidRoutes,
   ...androidQqRoutes,
   ...linuxQqRoutes,

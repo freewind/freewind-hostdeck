@@ -89,6 +89,37 @@ export const createMediaExportApp = (
         return respondPublicError(c, error)
       }
     })
+    .openapi(mediaExportRoutes.getDouyinBrowserStatus, async (c) => {
+      try {
+        return c.json(await service.getDouyinBrowserStatus(), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaExportRoutes.createDouyinProfile, async (c) => {
+      try {
+        return c.json(
+          await service.createDouyinProfile(c.req.valid("json").name),
+          201
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaExportRoutes.openDouyinBrowser, async (c) => {
+      try {
+        return c.json(await service.openDouyinBrowser(), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
+    .openapi(mediaExportRoutes.checkDouyinBrowser, async (c) => {
+      try {
+        return c.json(await service.checkDouyinBrowser(), 200)
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
     .openapi(mediaExportRoutes.listDouyinItems, (c) => {
       try {
         return c.json(

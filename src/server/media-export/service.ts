@@ -37,12 +37,15 @@ import {
   sanitizeFilename,
   setMediaVolume,
 } from "./adb"
+import { extractDouyinLinks, resolveDouyinShareLink } from "./douyin"
 import {
-  downloadDouyinVideo,
-  extractDouyinLinks,
-  resolveDouyinShareLink,
-  scanDouyinFavoritesOnDevice,
-} from "./douyin"
+  checkDouyinLoginInEgo,
+  createEgoProfile,
+  downloadDouyinVideosInEgo,
+  listEgoBrowserStatus,
+  openDouyinInEgo,
+  scanDouyinFavoritesInEgo,
+} from "./ego-douyin"
 import { SCREENSHOT_DIR, ScreenGuardBlockedError } from "./screen-guard"
 import {
   downloadAndExportSodaTrack,
@@ -704,25 +707,44 @@ export class MediaExportService {
     })
   }
 
+  async getDouyinBrowserStatus() {
+    const settings = this.store.getSettings()
+    return listEgoBrowserStatus(settings.douyinEgoProfileId)
+  }
+
+  async createDouyinProfile(name: string) {
+    const created = await createEgoProfile(name)
+    this.store.updateSettings({ douyinEgoProfileId: created.profileId })
+    return created
+  }
+
+  async openDouyinBrowser() {
+    const settings = this.store.getSettings()
+    return openDouyinInEgo(settings.douyinEgoProfileId)
+  }
+
+  async checkDouyinBrowser() {
+    const settings = this.store.getSettings()
+    return checkDouyinLoginInEgo(settings.douyinEgoProfileId)
+  }
+
   async startDouyinScan(
     body: MediaExportDouyinScanBody
   ): Promise<MediaExportJob> {
-    const serial = await this.resolveOnlineDevice(body.deviceSerial, {
-      requireDouyin: true,
-    })
-    return this.startBackgroundJob("douyin_scan", serial, async (ctx) => {
-      const count = await scanDouyinFavoritesOnDevice({
-        serial,
-        jobId: ctx.jobId,
+    const settings = this.store.getSettings()
+    const profileId = settings.douyinEgoProfileId
+    return this.startBackgroundJob("douyin_scan", null, async (ctx) => {
+      const count = await scanDouyinFavoritesInEgo({
+        profileId,
         limit: body.limit,
-        startFromTop: body.startFromTop,
-        store: this.store,
         signal: ctx.signal,
         log: ctx.log,
         progress: ctx.progress,
-        onScreenshot: ctx.onScreenshot,
+        onItem: (item, position) => {
+          this.store.upsertDouyinItem({ ...item, position })
+        },
       })
-      return `抖音收藏扫描完成：新增/更新 ${count} 条视频`
+      return `抖音收藏扫描完成（Ego Lite · ${profileId}）：新增/更新 ${count} 条视频`
     })
   }
 
@@ -737,24 +759,18 @@ export class MediaExportService {
     if (items.length === 0) {
       throw new PublicOperationError(404, "未找到选中的抖音视频记录")
     }
+    const profileId = settings.douyinEgoProfileId
     return this.startBackgroundJob("douyin_export", null, async (ctx) => {
-      let ok = 0
-      let fail = 0
-      for (let i = 0; i < items.length; i++) {
-        if (ctx.signal.aborted) break
-        const item = items[i]
-        ctx.progress(
-          i + 1,
-          items.length,
-          `下载抖音视频 (${i + 1}/${items.length})：${item.author} - ${item.desc.slice(0, 24)}`
-        )
-        try {
-          const res = await downloadDouyinVideo(
-            item,
-            settings.douyinOutputDir,
-            Boolean(body.overwrite)
-          )
-          this.store.markDouyinResult(item.awemeId, {
+      const { ok, fail } = await downloadDouyinVideosInEgo({
+        profileId,
+        items,
+        outputDir: settings.douyinOutputDir,
+        overwrite: Boolean(body.overwrite),
+        signal: ctx.signal,
+        log: ctx.log,
+        progress: ctx.progress,
+        onDownloaded: (awemeId, res) => {
+          this.store.markDouyinResult(awemeId, {
             status: "exported",
             path: res.path,
             size: res.size,
@@ -762,21 +778,15 @@ export class MediaExportService {
             height: res.height,
             duration: res.duration,
           })
-          ok += 1
-          ctx.log(
-            `已导出 ${item.author} - ${item.desc.slice(0, 28)}（${(res.size / 1e6).toFixed(1)} MB）`
-          )
-        } catch (error) {
-          const msg = error instanceof Error ? error.message : String(error)
-          this.store.markDouyinResult(item.awemeId, {
+        },
+        onFailed: (awemeId, error) => {
+          this.store.markDouyinResult(awemeId, {
             status: "failed",
-            error: msg,
+            error,
           })
-          fail += 1
-          ctx.log(`导出失败 ${item.awemeId}：${msg}`)
-        }
-      }
-      return `抖音收藏导出完成：成功 ${ok}，失败 ${fail}`
+        },
+      })
+      return `抖音收藏下载完成（Ego Lite · ${profileId}）：成功 ${ok}，失败 ${fail}`
     })
   }
 

@@ -5,16 +5,20 @@ import type {
 import {
   addMediaExportDouyinLinks,
   cancelMediaExportJob,
+  checkDouyinBrowser,
   connectMediaExportDevice,
+  createDouyinEgoProfile,
   deleteMediaExportDouyinItem,
   deleteMediaExportSodaPlaylists,
   exportMediaExportDouyin,
   exportMediaExportSoda,
+  fetchDouyinBrowserStatus,
   fetchMediaExportDouyinItems,
   fetchMediaExportJobs,
   fetchMediaExportSodaPlaylists,
   fetchMediaExportSodaTracks,
   fetchMediaExportStatus,
+  openDouyinBrowser,
   scanMediaExportDouyin,
   scanMediaExportSoda,
   syncMediaExportLocal,
@@ -31,9 +35,18 @@ export const mediaExportKeys = {
   sodaPlaylists: ["media-export", "soda", "playlists"] as const,
   sodaTracks: (query: MediaExportSodaTracksQuery) =>
     ["media-export", "soda", "tracks", query] as const,
+  douyinBrowser: ["media-export", "douyin", "browser"] as const,
   douyinItems: (query: MediaExportDouyinItemsQuery) =>
     ["media-export", "douyin", "items", query] as const,
 }
+
+export const useDouyinBrowserStatus = () =>
+  useQuery({
+    queryKey: mediaExportKeys.douyinBrowser,
+    queryFn: fetchDouyinBrowserStatus,
+    staleTime: 10_000,
+    refetchOnWindowFocus: false,
+  })
 
 export const useMediaExportStatus = () =>
   useQuery({
@@ -144,6 +157,37 @@ export const useMediaExportMutations = () => {
     onError: (err) => toast.error(describeError(err)),
   })
 
+  const createProfile = useMutation({
+    mutationFn: createDouyinEgoProfile,
+    onSuccess: (res) => {
+      toast.success(res.message)
+      invalidateAll()
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+
+  const openBrowser = useMutation({
+    mutationFn: openDouyinBrowser,
+    onSuccess: (res) => {
+      toast.success(res.message)
+      void qc.invalidateQueries({ queryKey: mediaExportKeys.douyinBrowser })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+
+  const checkBrowser = useMutation({
+    mutationFn: checkDouyinBrowser,
+    onSuccess: (res) => {
+      if (res.loggedIn) {
+        toast.success(res.message)
+      } else {
+        toast.warning(res.message)
+      }
+      void qc.invalidateQueries({ queryKey: mediaExportKeys.douyinBrowser })
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+
   const scanDouyin = useMutation({
     mutationFn: scanMediaExportDouyin,
     onSuccess: () => {
@@ -208,6 +252,9 @@ export const useMediaExportMutations = () => {
     scanSoda,
     exportSoda,
     deleteSodaPlaylists,
+    createProfile,
+    openBrowser,
+    checkBrowser,
     scanDouyin,
     addDouyinLinks,
     exportDouyin,

@@ -69,6 +69,7 @@ import {
   registerDownloadsTransferEndpoints,
 } from "./downloads/handlers"
 import { type DownloadsService, getDownloadsService } from "./downloads/service"
+import { createEgoLiteApp } from "./ego-lite/handlers"
 import { createFileSyncApp } from "./file-sync/handlers"
 import {
   createFileSyncRuntime,
@@ -339,6 +340,7 @@ export const createApp = (injected?: {
     createPiApp(taskRuntime),
     createPiDaemonApp(taskRuntime),
     createGeminiApp(),
+    createEgoLiteApp(),
     createGoogleApp(),
     createAiAssistantApp(),
     createAiTopicApp(),
@@ -471,6 +473,7 @@ export type ServerDomainApps = {
   pi: ReturnType<typeof createPiApp>
   piDaemon: ReturnType<typeof createPiDaemonApp>
   gemini: ReturnType<typeof createGeminiApp>
+  egoLite: ReturnType<typeof createEgoLiteApp>
   google: ReturnType<typeof createGoogleApp>
   aiAssistant: ReturnType<typeof createAiAssistantApp>
   aiTopic: ReturnType<typeof createAiTopicApp>

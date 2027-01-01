@@ -64,94 +64,38 @@ import {
   TabsList,
   TabsTrigger,
 } from "@freewind-ui/primitives/tabs"
-import { Textarea } from "@freewind-ui/primitives/textarea"
 import {
-  type MediaExportDouyinItem,
-  type MediaExportJob,
   type MediaExportSettings,
   SODA_QUALITIES,
   SODA_QUALITY_LABELS,
   type SodaQuality,
 } from "@shared/api-contract"
-import {
-  getMediaExportFileUrl,
-  getMediaExportJobScreenshotUrl,
-} from "@shared/client-api"
+import { getMediaExportFileUrl } from "@shared/client-api"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   Download,
   FolderSync,
-  Link2,
   ListMusic,
-  Loader2,
   Music2,
   Play,
   PlugZap,
   ScanLine,
   Settings2,
   Smartphone,
-  Square,
   Trash2,
-  Video,
 } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
   mediaExportKeys,
-  useMediaExportDouyinItems,
   useMediaExportJobs,
   useMediaExportMutations,
   useMediaExportSodaPlaylists,
   useMediaExportSodaTracks,
   useMediaExportStatus,
 } from "./queries"
+import { ActiveJobCard, formatBytes, JobHistoryCard } from "./shared"
 
-const formatBytes = (bytes: number | null | undefined): string => {
-  if (!bytes || bytes <= 0) return "-"
-  if (bytes >= 1024 * 1024 * 1024) {
-    return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
-  }
-  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-  return `${Math.round(bytes / 1024)} KB`
-}
-
-const formatDuration = (sec: number | null | undefined): string => {
-  if (!sec || sec <= 0) return "-"
-  const total = Math.round(sec)
-  const m = Math.floor(total / 60)
-  const s = total % 60
-  return `${m}:${String(s).padStart(2, "0")}`
-}
-
-const JOB_KIND_LABELS: Record<MediaExportJob["kind"], string> = {
-  soda_scan: "汽水歌单扫描",
-  soda_export: "汽水音乐导出",
-  douyin_scan: "抖音收藏扫描",
-  douyin_export: "抖音视频导出",
-}
-
-const JOB_STATUS_BADGES: Record<
-  MediaExportJob["status"],
-  {
-    label: string
-    variant: "default" | "secondary" | "destructive" | "outline"
-  }
-> = {
-  running: { label: "执行中", variant: "default" },
-  completed: { label: "已完成", variant: "secondary" },
-  failed: { label: "失败", variant: "destructive" },
-  cancelled: { label: "已取消", variant: "outline" },
-}
-
-const formatTime = (ts: number): string => {
-  const d = new Date(ts)
-  return d.toLocaleTimeString("zh-CN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  })
-}
-
-export const MediaExportPage = () => {
+export const SodaExportPage = () => {
   const qc = useQueryClient()
   const statusQuery = useMediaExportStatus()
   const status = statusQuery.data
@@ -162,14 +106,13 @@ export const MediaExportPage = () => {
   const playlistsQuery = useMediaExportSodaPlaylists(hasActiveJob)
   const mutations = useMediaExportMutations()
 
-  const [activeTab, setActiveTab] = useState("soda")
+  const [activeTab, setActiveTab] = useState("playlists")
   const [selectedDevice, setSelectedDevice] = useState("")
   const [connectAddr, setConnectAddr] = useState("")
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [draftSettings, setDraftSettings] =
     useState<MediaExportSettings | null>(null)
 
-  // 汽水状态
   const [selectedPlaylists, setSelectedPlaylists] = useState<string[]>([])
   const [expandedPlaylist, setExpandedPlaylist] = useState<string | null>(null)
   const [selectedTrackIds, setSelectedTrackIds] = useState<string[]>([])
@@ -179,28 +122,19 @@ export const MediaExportPage = () => {
     []
   )
   const [deletePlaylistFiles, setDeletePlaylistFiles] = useState(false)
+
   const tracksQuery = useMediaExportSodaTracks(
     { playlistName: expandedPlaylist ?? undefined },
     Boolean(expandedPlaylist),
     hasActiveJob
   )
 
-  // 抖音状态
-  const [douyinFilter, setDouyinFilter] = useState<
-    "all" | "pending" | "exported" | "failed"
-  >("all")
-  const [douyinSearch, setDouyinSearch] = useState("")
-  const [douyinScanLimit, setDouyinScanLimit] = useState("20")
-  const [douyinStartFromTop, setDouyinStartFromTop] = useState(true)
-  const [linkText, setLinkText] = useState("")
-  const [selectedDouyinIds, setSelectedDouyinIds] = useState<string[]>([])
-  const [deleteTarget, setDeleteTarget] =
-    useState<MediaExportDouyinItem | null>(null)
-  const [deleteLocalFile, setDeleteLocalFile] = useState(false)
-
-  const douyinQuery = useMediaExportDouyinItems(
-    { status: douyinFilter, q: douyinSearch.trim() || undefined },
-    hasActiveJob
+  const sodaJobs = useMemo(
+    () =>
+      (jobsQuery.data?.items ?? []).filter((job) =>
+        job.kind.startsWith("soda_")
+      ),
+    [jobsQuery.data?.items]
   )
 
   const onlineDevices = useMemo(
@@ -245,36 +179,11 @@ export const MediaExportPage = () => {
     )
   }
 
-  const toggleDouyinId = (id: string) => {
-    setSelectedDouyinIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    )
-  }
-
-  const toggleAllDouyin = () => {
-    const items = douyinQuery.data?.items ?? []
-    if (selectedDouyinIds.length === items.length && items.length > 0) {
-      setSelectedDouyinIds([])
-    } else {
-      setSelectedDouyinIds(items.map((item) => item.awemeId))
-    }
-  }
-
-  const progressPercent =
-    activeJob && activeJob.progressTotal > 0
-      ? Math.min(
-          100,
-          Math.round(
-            (activeJob.progressCurrent / activeJob.progressTotal) * 100
-          )
-        )
-      : null
-
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
       <PageHeader
-        title="汽水抖音导出"
-        description="驱动已连接的 Android 设备自动扫描歌单与收藏，批量勾选导出到本地并随时下载"
+        title="汽水音乐导出"
+        description="驱动已连接的 Android 设备自动扫描汽水音乐歌单，批量勾选导出到本地并随时下载"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -305,13 +214,12 @@ export const MediaExportPage = () => {
         }
       />
 
-      {/* 设备状态与环境检查 */}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Smartphone className="size-4 text-muted-foreground" />
-              <CardTitle className="text-base">设备与环境</CardTitle>
+              <CardTitle className="text-base">Android 设备与环境</CardTitle>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge
@@ -326,10 +234,8 @@ export const MediaExportPage = () => {
               </Badge>
               {status ? (
                 <Badge variant="outline">
-                  汽水 {status.summary.sodaExported}/{status.summary.sodaTracks}
-                  {" · "}
-                  抖音 {status.summary.douyinExported}/
-                  {status.summary.douyinItems}
+                  已导出 {status.summary.sodaExported}/
+                  {status.summary.sodaTracks}
                 </Badge>
               ) : null}
             </div>
@@ -377,9 +283,6 @@ export const MediaExportPage = () => {
                       </Badge>
                       <Badge variant={dev.hasSoda ? "secondary" : "outline"}>
                         汽水{dev.hasSoda ? "已装" : "未装"}
-                      </Badge>
-                      <Badge variant={dev.hasDouyin ? "secondary" : "outline"}>
-                        抖音{dev.hasDouyin ? "已装" : "未装"}
                       </Badge>
                       {dev.mediaVolume !== null ? (
                         <Badge variant="outline">音量 {dev.mediaVolume}</Badge>
@@ -435,58 +338,19 @@ export const MediaExportPage = () => {
         </CardContent>
       </Card>
 
-      {/* 当前运行中的后台任务 */}
       {activeJob ? (
-        <Card className="border-primary/40">
-          <CardHeader className="pb-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Loader2 className="size-4 animate-spin text-primary" />
-                <CardTitle className="text-base">
-                  {JOB_KIND_LABELS[activeJob.kind]}
-                </CardTitle>
-                <Badge variant="default">执行中</Badge>
-              </div>
-              <Button
-                variant="destructive"
-                size="sm"
-                disabled={mutations.cancelJob.isPending}
-                onClick={() => mutations.cancelJob.mutate(activeJob.id)}
-              >
-                <Square className="size-3.5" />
-                取消任务
-              </Button>
-            </div>
-            <CardDescription>{activeJob.message}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {progressPercent !== null ? (
-              <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full bg-primary transition-all"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-            ) : null}
-            {activeJob.logs.length > 0 ? (
-              <pre className="max-h-40 overflow-auto rounded-md bg-muted p-2 text-xs leading-relaxed">
-                {activeJob.logs.slice(-20).join("\n")}
-              </pre>
-            ) : null}
-          </CardContent>
-        </Card>
+        <ActiveJobCard
+          job={activeJob}
+          cancelling={mutations.cancelJob.isPending}
+          onCancel={(id) => mutations.cancelJob.mutate(id)}
+        />
       ) : null}
 
-      {/* 主标签页 */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3 md:w-fit">
-          <TabsTrigger value="soda" className="gap-1.5">
+        <TabsList className="grid w-full grid-cols-2 md:w-fit">
+          <TabsTrigger value="playlists" className="gap-1.5">
             <Music2 className="size-4" />
-            汽水音乐
-          </TabsTrigger>
-          <TabsTrigger value="douyin" className="gap-1.5">
-            <Video className="size-4" />
-            抖音收藏
+            歌单管理
           </TabsTrigger>
           <TabsTrigger value="jobs" className="gap-1.5">
             <ListMusic className="size-4" />
@@ -494,8 +358,7 @@ export const MediaExportPage = () => {
           </TabsTrigger>
         </TabsList>
 
-        {/* 汽水音乐 Tab */}
-        <TabsContent value="soda" className="mt-4 flex flex-col gap-4">
+        <TabsContent value="playlists" className="mt-4 flex flex-col gap-4">
           <Card>
             <CardHeader className="pb-3">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -811,354 +674,17 @@ export const MediaExportPage = () => {
           ) : null}
         </TabsContent>
 
-        {/* 抖音收藏 Tab */}
-        <TabsContent value="douyin" className="mt-4 flex flex-col gap-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">自动扫描手机收藏</CardTitle>
-                <CardDescription>
-                  通过「分享 → 复制链接」批量采集无水印 1080p 元数据入库
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor="dy-limit" className="whitespace-nowrap">
-                      扫描条数
-                    </Label>
-                    <Input
-                      id="dy-limit"
-                      type="number"
-                      min={0}
-                      max={500}
-                      value={douyinScanLimit}
-                      onChange={(e) => setDouyinScanLimit(e.target.value)}
-                      className="w-24"
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      0 为扫到末尾
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Switch
-                      id="me-dy-from-top"
-                      checked={douyinStartFromTop}
-                      onCheckedChange={setDouyinStartFromTop}
-                    />
-                    <Label
-                      htmlFor="me-dy-from-top"
-                      className="text-xs font-normal text-muted-foreground"
-                    >
-                      从收藏顶部开始
-                    </Label>
-                  </div>
-                </div>
-                <Button
-                  disabled={hasActiveJob || mutations.scanDouyin.isPending}
-                  onClick={() =>
-                    mutations.scanDouyin.mutate({
-                      deviceSerial: effectiveSerial || undefined,
-                      limit: Number.parseInt(douyinScanLimit, 10) || 0,
-                      startFromTop: douyinStartFromTop,
-                    })
-                  }
-                >
-                  <ScanLine className="size-4" />
-                  开始扫描收藏
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">直接粘贴分享链接</CardTitle>
-                <CardDescription>
-                  支持一次粘贴多条 v.douyin.com 链接或视频 ID，无需连手机
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                <Textarea
-                  rows={2}
-                  placeholder="粘贴抖音分享口令 / 链接 / 19 位视频 ID…"
-                  value={linkText}
-                  onChange={(e) => setLinkText(e.target.value)}
-                />
-                <Button
-                  variant="secondary"
-                  disabled={
-                    !linkText.trim() || mutations.addDouyinLinks.isPending
-                  }
-                  onClick={() => {
-                    mutations.addDouyinLinks.mutate(
-                      { text: linkText.trim() },
-                      { onSuccess: () => setLinkText("") }
-                    )
-                  }}
-                >
-                  <Link2 className="size-4" />
-                  解析并加入清单
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle className="text-base">视频清单</CardTitle>
-                  <Select
-                    value={douyinFilter}
-                    onValueChange={(v) =>
-                      setDouyinFilter(
-                        v as "all" | "pending" | "exported" | "failed"
-                      )
-                    }
-                  >
-                    <SelectTrigger className="w-28">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">全部</SelectItem>
-                      <SelectItem value="pending">待导出</SelectItem>
-                      <SelectItem value="exported">已导出</SelectItem>
-                      <SelectItem value="failed">失败</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    placeholder="搜作者 / 标题 / ID"
-                    value={douyinSearch}
-                    onChange={(e) => setDouyinSearch(e.target.value)}
-                    className="w-44"
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  disabled={
-                    hasActiveJob ||
-                    selectedDouyinIds.length === 0 ||
-                    mutations.exportDouyin.isPending
-                  }
-                  onClick={() =>
-                    mutations.exportDouyin.mutate({
-                      awemeIds: selectedDouyinIds,
-                    })
-                  }
-                >
-                  <Download className="size-4" />
-                  导出已选（{selectedDouyinIds.length}）
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {douyinQuery.isLoading ? (
-                <Skeleton className="h-32 w-full" />
-              ) : (douyinQuery.data?.items.length ?? 0) === 0 ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>还没有视频记录</EmptyTitle>
-                    <EmptyDescription>
-                      点击「同步本地文件」导入已有 MP4，或扫描/粘贴链接添加。
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-10">
-                          <Checkbox
-                            aria-label="全选视频"
-                            checked={
-                              selectedDouyinIds.length > 0 &&
-                              selectedDouyinIds.length ===
-                                (douyinQuery.data?.items.length ?? 0)
-                            }
-                            onCheckedChange={toggleAllDouyin}
-                          />
-                        </TableHead>
-                        <TableHead>视频</TableHead>
-                        <TableHead>作者</TableHead>
-                        <TableHead className="text-right">时长</TableHead>
-                        <TableHead className="text-right">
-                          分辨率 / 大小
-                        </TableHead>
-                        <TableHead>状态</TableHead>
-                        <TableHead className="text-right">操作</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {douyinQuery.data?.items.map((item) => (
-                        <TableRow key={item.awemeId}>
-                          <TableCell>
-                            <Checkbox
-                              aria-label={`选择视频 ${item.awemeId}`}
-                              checked={selectedDouyinIds.includes(item.awemeId)}
-                              onCheckedChange={() =>
-                                toggleDouyinId(item.awemeId)
-                              }
-                            />
-                          </TableCell>
-                          <TableCell className="max-w-[280px]">
-                            <div className="truncate font-medium">
-                              {item.desc}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {item.awemeId}
-                            </div>
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap text-muted-foreground">
-                            {item.author}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {formatDuration(item.duration)}
-                          </TableCell>
-                          <TableCell className="text-right text-xs tabular-nums">
-                            {item.width && item.height
-                              ? `${item.width}×${item.height} · `
-                              : ""}
-                            {formatBytes(item.exportedSize)}
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={
-                                item.status === "exported"
-                                  ? "secondary"
-                                  : item.status === "failed"
-                                    ? "destructive"
-                                    : "outline"
-                              }
-                            >
-                              {item.status === "exported"
-                                ? "已导出"
-                                : item.status === "failed"
-                                  ? "失败"
-                                  : "待导出"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              {item.exportedPath ? (
-                                <a
-                                  href={getMediaExportFileUrl(
-                                    item.exportedPath
-                                  )}
-                                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                                >
-                                  <Download className="size-3.5" />
-                                  下载
-                                </a>
-                              ) : null}
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label="删除记录"
-                                onClick={() => {
-                                  setDeleteTarget(item)
-                                  setDeleteLocalFile(false)
-                                }}
-                              >
-                                <Trash2 className="size-4 text-muted-foreground" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* 任务记录 Tab */}
         <TabsContent value="jobs" className="mt-4">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">历史任务</CardTitle>
-              <CardDescription>
-                后台独立执行，刷新网页或切后台不会中断任务
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {jobsQuery.isLoading ? (
-                <Skeleton className="h-24 w-full" />
-              ) : (jobsQuery.data?.items.length ?? 0) === 0 ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>暂无任务记录</EmptyTitle>
-                    <EmptyDescription>
-                      发起扫描或导出后，这里会保留执行日志和结果。
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : (
-                jobsQuery.data?.items.map((job) => {
-                  const badge = JOB_STATUS_BADGES[job.status]
-                  return (
-                    <div key={job.id} className="rounded-lg border p-3 text-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">
-                            {JOB_KIND_LABELS[job.kind]}
-                          </span>
-                          <Badge variant={badge.variant}>{badge.label}</Badge>
-                          {job.progressTotal > 0 ? (
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                              {job.progressCurrent}/{job.progressTotal}
-                            </span>
-                          ) : null}
-                        </div>
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          {formatTime(job.startedAt)}
-                          {job.finishedAt
-                            ? ` → ${formatTime(job.finishedAt)}`
-                            : ""}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {job.message}
-                      </p>
-                      {job.hasScreenshot ? (
-                        <div className="mt-2">
-                          <a
-                            href={getMediaExportJobScreenshotUrl(job.id)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-block overflow-hidden rounded border"
-                          >
-                            <img
-                              src={getMediaExportJobScreenshotUrl(job.id)}
-                              alt="异常现场截图"
-                              className="max-h-64 w-auto object-contain"
-                            />
-                          </a>
-                        </div>
-                      ) : null}
-                      {job.logs.length > 0 ? (
-                        <pre className="mt-2 max-h-36 overflow-auto rounded bg-muted p-2 text-xs">
-                          {job.logs.slice(-15).join("\n")}
-                        </pre>
-                      ) : null}
-                    </div>
-                  )
-                })
-              )}
-            </CardContent>
-          </Card>
+          <JobHistoryCard jobs={sodaJobs} loading={jobsQuery.isLoading} />
         </TabsContent>
       </Tabs>
 
-      {/* 导出设置 Dialog */}
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>导出设置</DialogTitle>
+            <DialogTitle>汽水导出设置</DialogTitle>
             <DialogDescription>
-              配置默认保存目录、默认音质与手机自动化时的音量策略
+              配置默认保存目录、音质与手机自动化时的音量策略
             </DialogDescription>
           </DialogHeader>
           {draftSettings ? (
@@ -1172,19 +698,6 @@ export const MediaExportPage = () => {
                     setDraftSettings({
                       ...draftSettings,
                       sodaOutputDir: e.target.value,
-                    })
-                  }
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="me-dy-dir">抖音视频导出目录</Label>
-                <Input
-                  id="me-dy-dir"
-                  value={draftSettings.douyinOutputDir}
-                  onChange={(e) =>
-                    setDraftSettings({
-                      ...draftSettings,
-                      douyinOutputDir: e.target.value,
                     })
                   }
                 />
@@ -1254,52 +767,6 @@ export const MediaExportPage = () => {
         </DialogContent>
       </Dialog>
 
-      {/* 删除抖音记录确认 AlertDialog */}
-      <AlertDialog
-        open={Boolean(deleteTarget)}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除这条抖音视频记录？</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleteTarget
-                ? `${deleteTarget.author} - ${deleteTarget.desc}`
-                : ""}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {deleteTarget?.exportedPath ? (
-            <div className="flex items-center gap-2 text-sm">
-              <Checkbox
-                id="me-dy-delete-file"
-                checked={deleteLocalFile}
-                onCheckedChange={(v) => setDeleteLocalFile(Boolean(v))}
-              />
-              <Label htmlFor="me-dy-delete-file" className="font-normal">
-                同时删除本地已导出的 MP4 文件
-              </Label>
-            </div>
-          ) : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (!deleteTarget) return
-                mutations.deleteDouyinItem.mutate({
-                  awemeId: deleteTarget.awemeId,
-                  deleteFile: deleteLocalFile,
-                })
-                setDeleteTarget(null)
-              }}
-            >
-              确认删除
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      {/* 删除汽水歌单确认 AlertDialog */}
       <AlertDialog
         open={deletePlaylistTargets.length > 0}
         onOpenChange={(open) => {

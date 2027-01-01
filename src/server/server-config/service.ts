@@ -395,12 +395,14 @@ const probeFeature = (
         reason: available ? null : "仅在已部署 urlcap 的 Linux 主机上可用",
       }
     }
-    case "media-export":
+    case "soda-export":
+    case "douyin-export":
+    case "ego-lite":
     case "chat-export": {
       const available = platform === "darwin"
       return {
         available,
-        reason: available ? null : "仅在连接 Android 设备的 macOS 主机上可用",
+        reason: available ? null : "仅在 macOS 主机上可用",
       }
     }
     default:

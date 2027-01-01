@@ -3,7 +3,17 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { parseMdnsServices, parseUiXmlNodes, sanitizeFilename } from "./adb"
-import { extractDouyinLinks, parseDouyinRouterData } from "./douyin"
+import {
+  extractDouyinLinks,
+  parseDouyinCollectionResponse,
+  parseDouyinRouterData,
+  parseDouyinWebAwemeItem,
+} from "./douyin"
+import {
+  buildDouyinSpaceName,
+  parseEgoImportResult,
+  parsePrefixedJsonLine,
+} from "./ego-douyin"
 import { findSafeDismissNode } from "./screen-guard"
 import { MediaExportService } from "./service"
 import { decryptSpadeA, parseSodaNetCacheDir } from "./soda"
@@ -116,6 +126,87 @@ adb-123456\t_adb-tls-connect._tcp\t192.168.1.92:41729`
       playUrl:
         "https://aweme.snssdk.com/aweme/v1/play/?video_id=abc&ratio=720p",
     })
+  })
+
+  it("parses Douyin web collection responses and Ego Lite helpers", () => {
+    const raw = JSON.stringify({
+      has_more: 1,
+      aweme_list: [
+        {
+          aweme_id: "7456789012345678901",
+          desc: "收藏视频测试",
+          author: { nickname: "测试博主" },
+          video: {
+            duration: 45200,
+            width: 720,
+            height: 1280,
+            cover: { url_list: ["https://example.com/c.jpg"] },
+            play_addr: {
+              url_list: [
+                "https://aweme.snssdk.com/aweme/v1/playwm/?video_id=low",
+              ],
+            },
+            bit_rate: [
+              {
+                bit_rate: 1_800_000,
+                play_addr: {
+                  width: 1080,
+                  height: 1920,
+                  url_list: [
+                    "https://v26-web.douyinvod.com/playwm/?video_id=hd",
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    })
+    const parsed = parseDouyinCollectionResponse(raw)
+    expect(parsed.hasMore).toBe(true)
+    expect(parsed.items).toEqual([
+      {
+        awemeId: "7456789012345678901",
+        shareUrl: "https://www.douyin.com/video/7456789012345678901",
+        author: "测试博主",
+        desc: "收藏视频测试",
+        duration: 45.2,
+        coverUrl: "https://example.com/c.jpg",
+        width: 1080,
+        height: 1920,
+        playUrl: "https://v26-web.douyinvod.com/play/?video_id=hd",
+      },
+    ])
+    expect(parseDouyinWebAwemeItem({})).toBeNull()
+    expect(buildDouyinSpaceName("Profile 1")).toBe("hostdeck:douyin:Profile 1")
+    expect(
+      parsePrefixedJsonLine<{ ok: boolean }>(
+        '__HOSTDECK_RESULT__ {"ok":true}',
+        "__HOSTDECK_RESULT__"
+      )
+    ).toEqual({ ok: true })
+    expect(
+      parsePrefixedJsonLine(
+        '[7 "hostdeck:douyin:Default" ready: p1]',
+        "__HOSTDECK_RESULT__"
+      )
+    ).toBeNull()
+
+    expect(
+      parseEgoImportResult(
+        '{"new_profile_dirs":["Profile 1"],"result_code_name":"success","success":true}\n'
+      )
+    ).toEqual({
+      success: true,
+      profileId: "Profile 1",
+      error: null,
+    })
+
+    expect(store.getSettings().douyinEgoProfileId).toBe("Default")
+    expect(
+      store.updateSettings({ douyinEgoProfileId: "Profile 2" })
+        .douyinEgoProfileId
+    ).toBe("Profile 2")
   })
 
   it("syncs local files and enforces export directory boundary", async () => {
