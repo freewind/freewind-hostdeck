@@ -1,11 +1,5 @@
 import { spawn } from "node:child_process"
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs"
+import { existsSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { PublicOperationError } from "@server/common/public-error"
@@ -326,6 +320,26 @@ export const runEgoNodeScript = async <
   })
 }
 
+/** 将 ego.deleteProfile() 返回的错误码映射为可读业务错误。 */
+export const mapEgoDeleteProfileError = (
+  errorCode: string | null | undefined,
+  rawError: string | null | undefined
+): PublicOperationError => {
+  if (errorCode === "EGO_PROFILE_NOT_CREATED_BY_AGENT") {
+    return new PublicOperationError(
+      403,
+      "仅支持通过 CLI 删除由 ego.createProfile() 创建的 Profile；该 Profile 请在 Ego Lite 界面中手动删除。"
+    )
+  }
+  if (errorCode === "EGO_PROFILE_NOT_FOUND") {
+    return new PublicOperationError(404, "未找到指定的 Ego Lite Profile")
+  }
+  return new PublicOperationError(
+    500,
+    `删除 Ego Lite Profile 失败：${rawError || errorCode || "未知错误"}`
+  )
+}
+
 export class EgoLiteService {
   async getVersion(): Promise<EgoLiteVersion> {
     if (!findEgoBrowserBin()) {
@@ -436,63 +450,63 @@ console.log(${JSON.stringify(EGO_RESULT_PREFIX)} + " " + JSON.stringify({
   }
 
   /**
-   * 通过 `ego-browser import --browser chrome --data-path <临时空目录> --no-default`
-   * 在不重启、不影响已有 Profile 的前提下，增量创建一个全新干净的隔离 Profile。
+   * 调用 `ego-browser nodejs` 原生 `createProfile(name)` 创建隔离 Profile。
+   * 只有用原生接口创建的 Profile 才支持后续通过 `deleteProfile()` 删除。
    */
   async createProfile(rawName: string): Promise<EgoLiteCreateProfileResponse> {
     const name = rawName.trim()
     if (!name) {
       throw new PublicOperationError(400, "请输入 Profile 名称")
     }
-    const dirName = "SeedProfile"
-    const seedRoot = mkdtempSync(path.join(os.tmpdir(), "hostdeck-ego-seed-"))
-    try {
-      const profileDir = path.join(seedRoot, dirName)
-      mkdirSync(profileDir, { recursive: true })
-      writeFileSync(
-        path.join(seedRoot, "Local State"),
-        JSON.stringify({
-          profile: {
-            info_cache: {
-              [dirName]: { name, is_using_default_name: false },
-            },
-            profiles_order: [dirName],
-          },
-        })
+    const res = await runEgoNodeScript<{
+      id?: string
+      name?: string
+      error?: string
+      error_code?: string
+    }>({
+      timeoutMs: 20_000,
+      script: `
+const created = await createProfile(${JSON.stringify(name)});
+console.log(${JSON.stringify(EGO_RESULT_PREFIX)} + " " + JSON.stringify(created));
+`,
+    })
+    if (!res.id) {
+      throw new PublicOperationError(
+        500,
+        `创建 Ego Lite Profile 失败：${res.error || res.error_code || "未知错误"}`
       )
-      writeFileSync(
-        path.join(profileDir, "Preferences"),
-        JSON.stringify({ profile: { name } })
-      )
-
-      const output = await runEgoCliCommand(
-        [
-          "import",
-          "--browser",
-          "chrome",
-          "--data-path",
-          seedRoot,
-          "--profile",
-          dirName,
-          "--no-default",
-        ],
-        30_000
-      )
-      const parsed = parseEgoImportResult(output)
-      if (!parsed.success || !parsed.profileId) {
-        throw new PublicOperationError(
-          500,
-          `创建 Ego Lite Profile 失败：${parsed.error ?? "未知错误"}`
-        )
-      }
-      return {
-        profileId: parsed.profileId,
-        name,
-        message: `已创建隔离 Profile「${name}」（${parsed.profileId}）`,
-      }
-    } finally {
-      rmSync(seedRoot, { recursive: true, force: true })
     }
+    return {
+      profileId: res.id,
+      name: res.name || name,
+      message: `已创建隔离 Profile「${res.name || name}」（${res.id}）`,
+    }
+  }
+
+  /** 调用原生 `deleteProfile(profileId)` 删除由 `createProfile()` 创建的 Profile。 */
+  async deleteProfile(rawProfileId: string): Promise<{ message: string }> {
+    const profileId = rawProfileId.trim()
+    if (!profileId) {
+      throw new PublicOperationError(400, "请指定 Profile ID")
+    }
+    if (profileId === "Default") {
+      throw new PublicOperationError(403, "不能删除默认 Profile（Default）")
+    }
+    const res = await runEgoNodeScript<{
+      id?: string
+      error?: string
+      error_code?: string
+    }>({
+      timeoutMs: 20_000,
+      script: `
+const deleted = await deleteProfile(${JSON.stringify(profileId)});
+console.log(${JSON.stringify(EGO_RESULT_PREFIX)} + " " + JSON.stringify(deleted));
+`,
+    })
+    if (res.error || res.error_code || !res.id) {
+      throw mapEgoDeleteProfileError(res.error_code, res.error)
+    }
+    return { message: `已删除 Profile「${res.id}」` }
   }
 
   async listImportSources(): Promise<EgoLiteImportSource[]> {

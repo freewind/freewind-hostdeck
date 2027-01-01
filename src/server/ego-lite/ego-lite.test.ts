@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  mapEgoDeleteProfileError,
   parseEgoImportResult,
   parseEgoImportSourcesOutput,
   parseEgoVersionOutput,
@@ -88,5 +89,20 @@ describe("ego-lite parsers", () => {
         ],
       },
     ])
+  })
+
+  it("maps deleteProfile errors accurately", () => {
+    const forbidden = mapEgoDeleteProfileError(
+      "EGO_PROFILE_NOT_CREATED_BY_AGENT",
+      "Only a profile that ego.createProfile() created can be deleted."
+    )
+    expect(forbidden.status).toBe(403)
+    expect(forbidden.message).toContain("ego.createProfile()")
+
+    const missing = mapEgoDeleteProfileError(
+      "EGO_PROFILE_NOT_FOUND",
+      "Profile not found"
+    )
+    expect(missing.status).toBe(404)
   })
 })

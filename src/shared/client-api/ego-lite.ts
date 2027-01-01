@@ -24,6 +24,15 @@ export const createEgoLiteProfile = async (
     await egoLiteApi.api["ego-lite"].profiles.$post({ json: body })
   )
 
+export const deleteEgoLiteProfile = async (
+  profileId: string
+): Promise<ActionResponse> =>
+  unwrapResponse<ActionResponse>(
+    await egoLiteApi.api["ego-lite"].profiles[":profileId"].$delete({
+      param: { profileId },
+    })
+  )
+
 export const fetchEgoLiteImportSources =
   async (): Promise<EgoLiteImportSourcesResponse> =>
     unwrapResponse<EgoLiteImportSourcesResponse>(

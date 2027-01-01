@@ -23,6 +23,16 @@ export const createEgoLiteApp = (
         return respondPublicError(c, error)
       }
     })
+    .openapi(egoLiteRoutes.deleteProfile, async (c) => {
+      try {
+        return c.json(
+          await service.deleteProfile(c.req.valid("param").profileId),
+          200
+        )
+      } catch (error) {
+        return respondPublicError(c, error)
+      }
+    })
     .openapi(egoLiteRoutes.listImportSources, async (c) => {
       try {
         return c.json({ sources: await service.listImportSources() }, 200)

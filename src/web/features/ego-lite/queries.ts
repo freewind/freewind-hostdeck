@@ -1,6 +1,7 @@
 import {
   closeEgoLiteSpace,
   createEgoLiteProfile,
+  deleteEgoLiteProfile,
   fetchEgoLiteImportSources,
   fetchEgoLiteStatus,
   importEgoLiteProfile,
@@ -52,6 +53,15 @@ export const useEgoLiteMutations = () => {
     onError: (err) => toast.error(describeError(err)),
   })
 
+  const deleteProfile = useMutation({
+    mutationFn: deleteEgoLiteProfile,
+    onSuccess: (res) => {
+      toast.success(res.message)
+      invalidateAll()
+    },
+    onError: (err) => toast.error(describeError(err)),
+  })
+
   const importProfile = useMutation({
     mutationFn: importEgoLiteProfile,
     onSuccess: (res) => {
@@ -81,6 +91,7 @@ export const useEgoLiteMutations = () => {
 
   return {
     createProfile,
+    deleteProfile,
     importProfile,
     openSpace,
     closeSpace,

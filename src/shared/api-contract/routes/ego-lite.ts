@@ -10,6 +10,7 @@ import {
   EgoLiteImportSourcesResponseSchema,
   EgoLiteOpenSpaceBodySchema,
   EgoLiteOpenSpaceResponseSchema,
+  EgoLiteProfileIdParamsSchema,
   EgoLiteStatusSchema,
 } from "../schemas/ego-lite"
 
@@ -28,10 +29,21 @@ export const egoLiteRoutes = {
   createProfile: createRoute({
     method: "post",
     path: toOpenApiPath(ApiPath.egoLiteProfiles),
-    summary: "通过 CLI 增量新建一个干净隔离的 Ego Lite Profile",
+    summary: "调用原生 ego.createProfile() 新建隔离的 Ego Lite Profile",
     request: { body: jsonBody(EgoLiteCreateProfileBodySchema) },
     responses: {
       201: jsonContent(EgoLiteCreateProfileResponseSchema, "已新建 Profile"),
+      ...errors,
+    },
+  }),
+  deleteProfile: createRoute({
+    method: "delete",
+    path: toOpenApiPath(ApiPath.egoLiteProfile),
+    summary:
+      "调用原生 ego.deleteProfile() 删除由 ego.createProfile() 创建的 Profile",
+    request: { params: EgoLiteProfileIdParamsSchema },
+    responses: {
+      200: jsonContent(ActionResponseSchema, "删除结果"),
       ...errors,
     },
   }),

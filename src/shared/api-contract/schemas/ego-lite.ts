@@ -43,6 +43,10 @@ export const EgoLiteCreateProfileResponseSchema = z.object({
   message: z.string(),
 })
 
+export const EgoLiteProfileIdParamsSchema = z.object({
+  profileId: z.string().trim().min(1),
+})
+
 export const EgoLiteImportableProfileSchema = z.object({
   dirName: z.string(),
   displayName: z.string(),

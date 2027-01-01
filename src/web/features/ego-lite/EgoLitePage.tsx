@@ -62,7 +62,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@freewind-ui/primitives/tabs"
-import type { EgoLiteSpace } from "@shared/api-contract"
+import type { EgoLiteProfile, EgoLiteSpace } from "@shared/api-contract"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   Download,
@@ -109,6 +109,8 @@ export const EgoLitePage = () => {
   const [spaceUrl, setSpaceUrl] = useState("")
 
   const [closeTarget, setCloseTarget] = useState<EgoLiteSpace | null>(null)
+  const [deleteProfileTarget, setDeleteProfileTarget] =
+    useState<EgoLiteProfile | null>(null)
   const [importConfirm, setImportConfirm] = useState<{
     browser: string
     browserLabel: string
@@ -304,14 +306,28 @@ export const EgoLitePage = () => {
                             {p.spaceCount}
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => openNewSpaceModal(p.id)}
-                            >
-                              <ExternalLink className="size-3.5" />
-                              打开空间
-                            </Button>
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openNewSpaceModal(p.id)}
+                              >
+                                <ExternalLink className="size-3.5" />
+                                打开空间
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={`删除 Profile ${p.name}`}
+                                disabled={
+                                  p.isDefault ||
+                                  mutations.deleteProfile.isPending
+                                }
+                                onClick={() => setDeleteProfileTarget(p)}
+                              >
+                                <Trash2 className="size-4 text-muted-foreground" />
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -540,8 +556,9 @@ export const EgoLitePage = () => {
           <DialogHeader>
             <DialogTitle>新建隔离 Profile</DialogTitle>
             <DialogDescription>
-              通过 CLI 增量创建一个全新干净的 Ego Lite Profile，不重启浏览器、
-              不影响现有 Profile 的登录态。
+              调用原生 ego.createProfile() 创建全新隔离的 Ego Lite
+              Profile，不重启浏览器、不影响现有账号，且支持后续直接通过 CLI
+              删除。
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5 py-2">
@@ -679,6 +696,37 @@ export const EgoLitePage = () => {
               }}
             >
               开始导入
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* 删除 Profile 确认 */}
+      <AlertDialog
+        open={Boolean(deleteProfileTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteProfileTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除这个 Profile？</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteProfileTarget
+                ? `将删除隔离 Profile「${deleteProfileTarget.name}（${deleteProfileTarget.id}）」及其 Cookie 与本地数据。${deleteProfileTarget.spaceCount > 0 ? `当前有 ${deleteProfileTarget.spaceCount} 个关联任务空间。` : ""}注意：仅由原生 ego.createProfile() 创建的 Profile 支持通过 CLI 删除。`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!deleteProfileTarget) return
+                mutations.deleteProfile.mutate(deleteProfileTarget.id)
+                setDeleteProfileTarget(null)
+              }}
+            >
+              确认删除
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

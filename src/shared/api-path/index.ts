@@ -116,6 +116,7 @@ export const ApiPath = {
   /** Ego Lite 浏览器、Profile 与 TaskSpace 统一管理。 */
   egoLiteStatus: `${API_BASE}/ego-lite/status`,
   egoLiteProfiles: `${API_BASE}/ego-lite/profiles`,
+  egoLiteProfile: `${API_BASE}/ego-lite/profiles/:profileId`,
   egoLiteImportSources: `${API_BASE}/ego-lite/import-sources`,
   egoLiteImportProfile: `${API_BASE}/ego-lite/import-profile`,
   egoLiteSpacesOpen: `${API_BASE}/ego-lite/spaces/open`,
