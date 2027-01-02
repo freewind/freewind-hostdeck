@@ -83,9 +83,11 @@ export type FinderDirectoryResult = {
 }
 
 /** 读取服务端默认路径（通常是当前用户 Home 目录）。 */
-export const useFinderHomeQuery = (hostId?: string) =>
+export const useFinderHomeQuery = (hostId?: string, enabled = true) =>
   useQuery({
     queryKey: filesKeys.home(hostId),
+    enabled,
+    retry: false,
     queryFn: async () => {
       const res = await fetchDirectory("", hostId)
       return res.path

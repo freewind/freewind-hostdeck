@@ -10,7 +10,7 @@ import {
 } from "@shared/client-api"
 import { LOCAL_HOST_ID, sortByHostOrder } from "@shared/hosts"
 import { useQueryClient } from "@tanstack/react-query"
-import { useHostsQuery } from "@web/features/hosts/queries"
+import { useHostsQuery, useHostsStatusQuery } from "@web/features/hosts/queries"
 import { useTaskAction } from "@web/hooks/use-task-action"
 import {
   ArrowLeftRight,
@@ -54,6 +54,7 @@ const MAX_PANES = 4
 export const GlobalFilesPage = () => {
   const queryClient = useQueryClient()
   const hostsQuery = useHostsQuery(true)
+  const hostsStatusQuery = useHostsStatusQuery(true)
   const local = hostsQuery.data?.local
   const remotes = (hostsQuery.data?.hosts ?? []).filter((h) => h.enabled)
 
@@ -105,23 +106,40 @@ export const GlobalFilesPage = () => {
   const [pendingConflict, setPendingConflict] =
     useState<PendingConflictState | null>(null)
 
-  // 主机列表首次加载完成后自动补上第二栏（默认选中第一台远程主机）
+  const statusById = useMemo(
+    () =>
+      new Map(
+        (hostsStatusQuery.data?.hosts ?? []).map((item) => [item.id, item])
+      ),
+    [hostsStatusQuery.data?.hosts]
+  )
+
+  const defaultRemoteHostId = useMemo(() => {
+    if (!hostsStatusQuery.data) return null
+    return (
+      hostOptions.find(
+        (h) => !h.isLocal && statusById.get(h.id)?.reachable === true
+      )?.id ?? null
+    )
+  }, [hostOptions, hostsStatusQuery.data, statusById])
+
+  // 在线状态就绪后自动补上第二栏，跳过已知离线主机
   const displayedPanes = useMemo(() => {
-    if (!rightInitialized && panes.length === 1 && remotes.length > 0) {
-      return [...panes, makePane("global-pane-2", remotes[0].id)]
+    if (!rightInitialized && panes.length === 1 && defaultRemoteHostId) {
+      return [...panes, makePane("global-pane-2", defaultRemoteHostId)]
     }
     return panes
-  }, [panes, remotes, rightInitialized])
+  }, [defaultRemoteHostId, panes, rightInitialized])
 
   const ensureMaterialized = useCallback((): FinderExtraPane[] => {
-    if (!rightInitialized && panes.length === 1 && remotes.length > 0) {
-      const next = [...panes, makePane("global-pane-2", remotes[0].id)]
+    if (!rightInitialized && panes.length === 1 && defaultRemoteHostId) {
+      const next = [...panes, makePane("global-pane-2", defaultRemoteHostId)]
       setRightInitialized(true)
       setPanes(next)
       return next
     }
     return panes
-  }, [panes, remotes, rightInitialized])
+  }, [defaultRemoteHostId, panes, rightInitialized])
 
   const invalidateAllFiles = useCallback(async () => {
     setRefreshSeq((n) => n + 1)
@@ -325,16 +343,16 @@ export const GlobalFilesPage = () => {
     (paneId: string, updater: (pane: FinderExtraPane) => FinderExtraPane) => {
       setPanes((prev) => {
         const base =
-          !rightInitialized && prev.length === 1 && remotes.length > 0
-            ? [...prev, makePane("global-pane-2", remotes[0].id)]
+          !rightInitialized && prev.length === 1 && defaultRemoteHostId
+            ? [...prev, makePane("global-pane-2", defaultRemoteHostId)]
             : prev
         return base.map((p) => (p.id === paneId ? updater(p) : p))
       })
-      if (!rightInitialized && remotes.length > 0) {
+      if (!rightInitialized && defaultRemoteHostId) {
         setRightInitialized(true)
       }
     },
-    [remotes, rightInitialized]
+    [defaultRemoteHostId, rightInitialized]
   )
 
   const handleChangeHost = useCallback(
@@ -439,7 +457,11 @@ export const GlobalFilesPage = () => {
     }
     const usedIds = new Set(base.map((p) => p.hostId))
     const suggestedHost =
-      hostOptions.find((h) => !usedIds.has(h.id))?.id ?? LOCAL_HOST_ID
+      hostOptions.find(
+        (h) =>
+          !usedIds.has(h.id) &&
+          (h.isLocal || statusById.get(h.id)?.reachable === true)
+      )?.id ?? LOCAL_HOST_ID
     setPanes([...base, makePane(`global-pane-${nextPaneSeq}`, suggestedHost)])
     setNextPaneSeq((n) => n + 1)
   }
@@ -509,7 +531,10 @@ export const GlobalFilesPage = () => {
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <FolderSync className="size-4" />
-        <PageHeader title="文件复制" loading={hostsQuery.isLoading} />
+        <PageHeader
+          title="文件复制"
+          loading={hostsQuery.isLoading || hostsStatusQuery.isLoading}
+        />
 
         {clipboard ? (
           <Badge variant="secondary" className="gap-1.5 text-xs font-normal">

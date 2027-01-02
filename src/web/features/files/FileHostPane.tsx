@@ -33,15 +33,20 @@ import {
   UploadProgressBar,
   type UploadProgressState,
 } from "@web/components/custom/UploadProgressBar"
-import { HostDisplay } from "@web/features/hosts/HostDisplay"
+import {
+  HostDisplay,
+  useHostDisplayMeta,
+} from "@web/features/hosts/HostDisplay"
 import {
   ClipboardPaste,
   Copy,
   Download,
   FolderOpen,
   Pencil,
+  RotateCw,
   Scissors,
   Trash2,
+  WifiOff,
   X,
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -208,13 +213,18 @@ export const FileHostPane = ({
       isLocal: pane.hostId === LOCAL_HOST_ID,
     }
 
-  const homeQuery = useFinderHomeQuery(pane.hostId)
+  const hostDisplayMeta = useHostDisplayMeta(pane.hostId)
+  const isKnownOffline = !hostMeta.isLocal && hostDisplayMeta.offline
+  const homeQuery = useFinderHomeQuery(
+    pane.hostId,
+    !pane.initialized && !isKnownOffline
+  )
 
   useEffect(() => {
-    if (!pane.initialized && homeQuery.data) {
+    if (!pane.initialized && !isKnownOffline && homeQuery.data) {
       onInitHome(pane.id, homeQuery.data)
     }
-  }, [pane.id, pane.initialized, homeQuery.data, onInitHome])
+  }, [pane.id, pane.initialized, isKnownOffline, homeQuery.data, onInitHome])
 
   useEffect(() => {
     if (prevRefreshTokenRef.current === refreshToken) return
@@ -619,7 +629,7 @@ export const FileHostPane = ({
     </>
   )
 
-  const ready = pane.initialized || !homeQuery.isLoading
+  const ready = pane.initialized
 
   return (
     <div
@@ -631,7 +641,7 @@ export const FileHostPane = ({
       {ready ? (
         <FileBrowser
           ref={browserRef}
-          key={`${pane.hostId}:${pane.initialized ? "ready" : "fallback"}`}
+          key={pane.hostId}
           rootPath="/"
           initialPath={pane.path}
           loadEntries={loadEntries}
@@ -664,9 +674,41 @@ export const FileHostPane = ({
           emptyText="目录为空（可将文件拖放到此处）"
         />
       ) : (
-        <div className="flex flex-1 items-center justify-center gap-2 text-xs text-muted-foreground">
-          <Spinner decorative className="size-4" />
-          正在读取 {hostMeta.name} 目录…
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b px-2 py-1.5">
+            <div className="flex min-w-0 items-center gap-1">
+              {hostSelector}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {toolbarActions}
+            </div>
+          </div>
+          {isKnownOffline ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center text-xs text-muted-foreground">
+              <WifiOff className="size-4" />
+              <p>{hostMeta.name} 当前不在线，已跳过目录读取</p>
+            </div>
+          ) : homeQuery.isError ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center text-xs text-muted-foreground">
+              <p>
+                读取 {hostMeta.name} 目录失败：{describeError(homeQuery.error)}
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void homeQuery.refetch()}
+              >
+                <RotateCw className="size-3.5" />
+                重试
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-1 items-center justify-center gap-2 text-xs text-muted-foreground">
+              <Spinner decorative className="size-4" />
+              正在读取 {hostMeta.name} 目录…
+            </div>
+          )}
         </div>
       )}
 
