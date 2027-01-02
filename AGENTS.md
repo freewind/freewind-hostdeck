@@ -25,7 +25,7 @@
 - Hono + `@hono/node-server`；开发与生产复用 `createApp()`，前端与 API 同端口，客户端使用相对地址。
 - `@hono/zod-openapi` + Hono `hc` + zod 4；契约是请求、响应与类型的唯一来源。
 - `node:sqlite`；只使用 `env.ts` 的 `DATABASE_FILE`。
-- Freewind UI（源码通过 `@freewind-ui/*` 别名引用 `../freewind-ui-library/src/ui`，样式真源为 `tokens.css` + `@source` 扫描）+ Tailwind CSS 4；业务代码与 `IconPlaceholder` 统一使用 `lucide-react`（已移除 `@hugeicons/*`、`@phosphor-icons/react`、`@remixicon/react`）；尚未迁移的 `vendor/reui`（`data-grid`/`filters`/`code-block` 等）、`vendor/agent-elements` 及少量耦合 `vendor/shadcn` 模块暂留。
+- Freewind UI（源码通过 `@freewind-ui/*` 别名引用 `../freewind-ui-library/src/ui`，样式真源为 `tokens.css` + `@source` 扫描）+ Tailwind CSS 4；业务代码统一使用 `lucide-react`；`vendor/agent-elements` 仍暂留。
 - TanStack Query 管理远程状态，Zustand 管理必要的共享本地状态，`useState` 管理组件内部状态。
 - Biome 统一代码检查、格式化与 import 整理，替代 ESLint + Prettier，不再保留并行工具链。
 - 测试采用 Vitest，组件测试采用 Testing Library；适合快照的稳定输出优先使用 `toMatchInlineSnapshot()`。
@@ -50,7 +50,7 @@ src/
     env.ts             应用配置与运行目录的统一入口
   web/
     features/<域>/     页面、查询、hook、组件与域内工具
-    components/ui/     官方 shadcn 组件源码
+    components/vendor/ 暂留第三方源码（如 agent-elements）
     components/        跨域布局、交互模式与公共组件
     hooks/             跨域前端 hook
 ```
@@ -145,26 +145,19 @@ src/
 - 禁止另建自造 `notice` 队列重复实现 toast；允许确有业务含义的页内状态和 Alert。
 - 数据必须有加载、空、错误状态。历史快照与过期缓存标明时间；弱网时保留的数据不能冒充当前状态，破坏性动作不做未经确认的乐观成功展示。
 
-## 七、UI 实验约束：shadcn 源码绝对禁止修改
+## 七、UI 组件约定
 
-本项目有意验证官方 shadcn `base-mira` 的原生能力。这是明确实验约束，优先于 Wiki 中“必要时可修改源码”的通用规定。
+本项目已统一使用 `freewind-ui-library`（`@freewind-ui/*`，底层为 `@base-ui/react` + `vaul` + `react-resizable-panels` + `lucide-react`），不再依赖 shadcn。
 
-- 使用已有官方组件、公开属性、默认变体与组合能力；缺组件用 `pnpm dlx shadcn add` 添加官方实现。
-- **禁止手改组件源码**，包括内部行为、结构、样式、格式化和自动修复；禁止复制一份再改造冒充业务组件。
-- 添加前确认不覆盖已有组件；组件升级或重新生成属于单独变更，需明确授权，不能借其绕过禁改规则。
-- 允许公开 `className`、主题变量、业务层布局和组合；不能通过内部选择器、DOM 操作或私有属性补丁变相修改内部行为。
-- 不重写组件已有的键盘、焦点、手势和可达性机制。无法满足的能力记录为限制，不擅自突破约束。
-- 危险确认用 AlertDialog，编辑表单用 Dialog，窄屏详情用 Sheet；需要手势时只用官方组件已支持的能力，不手写边缘手势判定。
-- 业务组件和公共布局不是禁写范围，但不能重新实现已有基础控件来规避限制。
+- 通用基础控件优先复用 `freewind-ui-library` 的公开组件与 `tokens.css` / `fw-*` 工具类；需调整公共组件能力时直接改 `freewind-ui-library`，不在业务层打补丁绕开。
+- 危险确认用 AlertDialog，编辑表单用 Dialog，窄屏详情用 Sheet；需要手势时只用组件已支持的能力，不手写边缘手势判定。
 - 图标按钮有可访问名称，输入有标签；优先原生语义，触控和键盘均可完成操作。
 
-### 7.1 优先使用官方组件与 Agent Elements
+### 7.1 Agent Elements
 
-- **优先使用 Shadcn `base-mira` 官方组件**：已有能力直接组合，不重复造轮子；缺组件用 `pnpm dlx shadcn add` 添加官方实现。
-- **Agent 相关界面优先使用 Agent Elements**：聊天外壳、工具卡片、计划展示、审批交互、澄清提问、流式终端输出等场景，使用 `21st-dev/agent-elements` 的组件，不手写实现。
+- **Agent 相关界面优先使用 Agent Elements**（`src/web/components/vendor/agent-elements/`）：聊天外壳、工具卡片、计划展示、审批交互、澄清提问、流式终端输出等场景直接组合使用，不手写实现。
 - **Agent Elements 是纯展示层**：只负责 UI，消息与流式状态由 TanStack Query 或 `useChat` 管理；组件通过 `toolRenderers` 按工具名映射到对应卡片。
-- **安装方式**：通过 shadcn 兼容 registry 复制源码到 `web/components/agent-elements/`，例如 `npx shadcn@latest add https://agent-elements.21st.dev/r/agent-chat.json`。
-- **与 shadcn 源码禁改规则一致**：Agent Elements 组件源码同样禁止手制、复制改造或内部补丁；允许公开 `className` 与业务层组合。
+- Agent Elements 源码不做内部补丁或复制改造；允许公开 `className` 与业务层组合。
 
 ### 7.2 主机展示统一复用
 
@@ -204,7 +197,7 @@ src/
 - 保持 TypeScript strict，未知输入用 `unknown` 并校验；禁止 `any`、`ts-ignore` 和用 lint suppression 掩盖问题。
 - 中文注释解释原因。应用日志用 `[hostdeck]` 前缀并脱敏，不在业务路径散落调试 `console.log`。
 - Biome 使用官方 recommended 规则，手写代码不得关闭推荐规则；团队额外规则按适用性接入，配置与插件必须可复现。
-- 格式沿用无分号、双引号、2 空格、行宽 80，由 Biome 统一处理；官方 shadcn 组件与 hook、生成物不参与格式化、import 整理或自动修复，手写代码的检查范围覆盖源码、脚本、测试与配置。
+- 格式沿用无分号、双引号、2 空格、行宽 80，由 Biome 统一处理；第三方暂留源码与生成物不参与格式化、import 整理或自动修复，手写代码的检查范围覆盖源码、脚本、测试与配置。
 - Biome 不替代 TypeScript 的类型检查；`typecheck` 必须独立运行 TypeScript 7 的 `tsc --noEmit`，构建复用该脚本。旧编译器 API 的工具依赖另行核实，不能静默改回旧类型检查器。
 - 不为 Markdown/YAML 等未支持格式保留 Prettier；这些文件通过内容、链接与 diff 检查验收，不交给 Biome 导致无文件匹配时阻断提交。
 - 测试优先覆盖公共纯函数、契约与 handler 边界、路径安全、危险动作和未知结果；组件交互用 Testing Library，断言语义与可达性，不绑定组件内部实现。
@@ -246,5 +239,5 @@ Bash 工具已在当前工作目录执行。执行命令前先确认当前目录
 3. 存储经单库并保护已有数据；IO 校验目标、权限、范围和时限。
 4. 新端点校验输入与操作目标，危险动作处理重复提交与结果未知。
 5. 域内按需建页面、查询、hook、store 和组件；不凑文件，不扩展无意义目录。
-6. 响应式与 PWA 共享业务，检查离线、恢复、返回和更新行为；不修改 shadcn 源码。
+6. 响应式与 PWA 共享业务，检查离线、恢复、返回和更新行为。
 7. 更新必要测试与文档，按改动范围完成验证和 self review，再提交与推送。

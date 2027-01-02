@@ -127,7 +127,7 @@ export const SkippedHostsAlert = ({
 
 /**
  * 全局对比大表（双向 sticky：顶部表头 + 左侧首列）统一容器与样式。
- * 直接使用原生 table，绕开 shadcn Table 内置 overflow-x-auto 包装层对 sticky top-0 的裁切。
+ * 直接使用原生 table，绕开 Table 组件内置 overflow-x-auto 包装层对 sticky top-0 的裁切。
  */
 export const MATRIX_BODY_CLASS =
   "flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden p-4"
