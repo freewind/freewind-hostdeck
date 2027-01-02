@@ -352,7 +352,7 @@ export const UrlcapPage = () => {
       />
 
       {statusQuery.data ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-surface px-3 py-2">
           <span className="text-xs font-medium text-muted-foreground">
             当前捕获：
           </span>
@@ -920,7 +920,7 @@ export const UrlcapPage = () => {
                             >
                               {item.host}
                             </span>
-                            <div className="h-2.5 flex-1 overflow-hidden rounded bg-muted">
+                            <div className="h-2.5 flex-1 overflow-hidden rounded bg-subtle">
                               <div
                                 className="h-full rounded bg-primary"
                                 style={{ width: `${(item.cnt / max) * 100}%` }}
@@ -964,7 +964,7 @@ export const UrlcapPage = () => {
                             >
                               {item.contentType}
                             </span>
-                            <div className="h-2.5 flex-1 overflow-hidden rounded bg-muted">
+                            <div className="h-2.5 flex-1 overflow-hidden rounded bg-subtle">
                               <div
                                 className="h-full rounded bg-primary"
                                 style={{ width: `${(item.cnt / max) * 100}%` }}
@@ -1319,7 +1319,7 @@ export const UrlcapPage = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <pre className="overflow-x-auto rounded-md border bg-muted/40 p-3 font-mono text-xs">
+                  <pre className="overflow-x-auto rounded-md border bg-subtle/40 p-3 font-mono text-xs">
                     {statusQuery.data?.nftTable || "(未加载)"}
                   </pre>
                 </CardContent>
@@ -1357,7 +1357,7 @@ export const UrlcapPage = () => {
                   下载 .p12
                 </Button>
               </div>
-              <pre className="overflow-x-auto rounded-md border bg-muted/40 p-3 font-mono text-xs">
+              <pre className="overflow-x-auto rounded-md border bg-subtle/40 p-3 font-mono text-xs">
                 {statusQuery.data?.certExists
                   ? (statusQuery.data.certDetails ?? "已生成")
                   : "尚未生成证书，请确认 urlcap-mitm 服务已启动"}

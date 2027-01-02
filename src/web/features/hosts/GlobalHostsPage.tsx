@@ -457,7 +457,7 @@ export const GlobalHostsPage = () => {
                     render={<li />}
                     className={[
                       "flex-wrap gap-2.5 rounded-none border-0 bg-transparent px-4 py-3 transition-colors",
-                      isRemote && !item.data.enabled ? "bg-muted/30" : "",
+                      isRemote && !item.data.enabled ? "bg-subtle/30" : "",
                     ]
                       .filter(Boolean)
                       .join(" ")}

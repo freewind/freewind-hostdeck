@@ -254,7 +254,7 @@ export const MediaDirectoryTreePicker = ({
             "flex items-center gap-1 rounded-md px-1.5 py-1 text-xs transition-colors",
             selected
               ? "bg-primary/12 font-medium text-foreground"
-              : "hover:bg-muted/60"
+              : "hover:bg-subtle/60"
           )}
           style={{ paddingLeft: `${6 + depth * 14}px` }}
         >
@@ -265,7 +265,7 @@ export const MediaDirectoryTreePicker = ({
               expanded ? `收起目录 ${node.name}` : `展开目录 ${node.name}`
             }
             className={cn(
-              "flex size-4 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-muted",
+              "flex size-4 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-subtle",
               !hasChildren && "pointer-events-none invisible"
             )}
             onClick={(event) => {
@@ -351,7 +351,7 @@ export const MediaDirectoryTreePicker = ({
                 "flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs transition-colors",
                 !normalizedSelected
                   ? "bg-primary/12 font-medium text-foreground"
-                  : "hover:bg-muted/60"
+                  : "hover:bg-subtle/60"
               )}
               onClick={() => handleSelect("")}
             >

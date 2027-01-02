@@ -47,7 +47,7 @@ const HardwareGroup = ({ title, children }: HardwareGroupProps) => (
     <Collapsible defaultOpen>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle>{title}</CardTitle>
-        <CollapsibleTrigger className="rounded-md px-3 text-xs text-muted-foreground hover:bg-muted">
+        <CollapsibleTrigger className="rounded-md px-3 text-xs text-muted-foreground hover:bg-subtle">
           展开/收起
         </CollapsibleTrigger>
       </CardHeader>

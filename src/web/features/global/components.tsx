@@ -132,7 +132,7 @@ export const SkippedHostsAlert = ({
 export const MATRIX_BODY_CLASS =
   "flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden p-4"
 export const MATRIX_CARD_CLASS =
-  "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card"
+  "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-surface"
 export const MATRIX_SCROLL_CLASS = "min-h-0 min-w-0 flex-1 overflow-auto"
 export const MATRIX_TABLE_CLASS = "w-max min-w-full border-collapse text-xs"
 export const MATRIX_THEAD_CLASS =
@@ -145,7 +145,7 @@ export const MATRIX_ROW_TD_CLASS =
   "sticky left-0 z-10 bg-background px-3 py-2 font-medium shadow-[1px_0_0_0_var(--color-border)] whitespace-nowrap"
 export const MATRIX_CELL_CLASS = "px-3 py-2 align-top text-xs"
 export const MATRIX_TR_CLASS =
-  "border-b transition-colors last:border-b-0 hover:bg-muted/40"
+  "border-b transition-colors last:border-b-0 hover:bg-subtle/40"
 
 /** 多条目单元格：每行一项，隐藏滚动条但可向右拖选/横划看全文（hover 亦可看完整值）。 */
 export const MatrixLines = ({

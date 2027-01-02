@@ -151,7 +151,7 @@ const MultiSelectFilter = ({
               return (
                 <div
                   key={opt}
-                  className="flex items-center gap-2 rounded-sm px-1.5 py-1 hover:bg-muted/60"
+                  className="flex items-center gap-2 rounded-sm px-1.5 py-1 hover:bg-subtle/60"
                 >
                   <Checkbox
                     id={id}
@@ -422,7 +422,7 @@ export const TrafficAnalysisPanel = () => {
         ) : null}
 
         {tab !== "manage" && reachable ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-surface p-3">
             <ToggleGroup
               value={[preset]}
               onValueChange={(vals) => {

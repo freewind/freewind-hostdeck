@@ -305,7 +305,7 @@ export const ProxyGroups = ({
                 ? resolveDelayOf(group.selected, proxyByName, measuredDelays)
                 : null
               return (
-                <Card key={group.name} size="sm" className="bg-muted/20">
+                <Card key={group.name} size="sm" className="bg-subtle/20">
                   <CardHeader className="pb-2">
                     <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
                       <span>{group.name}</span>
@@ -395,7 +395,7 @@ export const ProxyGroups = ({
                                 pinned
                                   ? "border-primary bg-primary/5"
                                   : active
-                                    ? "bg-secondary/60"
+                                    ? "bg-subtle/60"
                                     : "bg-background"
                               }`}
                             >

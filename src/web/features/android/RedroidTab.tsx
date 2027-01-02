@@ -249,7 +249,7 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
             </span>
           </div>
           {memPct !== null ? (
-            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
               <div
                 className="h-full bg-primary transition-all"
                 style={{ width: `${memPct}%` }}
@@ -631,7 +631,7 @@ export const RedroidTab = ({ onOpenAdb, onOpenScrcpy }: RedroidTabProps) => {
           {logsQuery.isPending ? (
             <Skeleton className="h-64" />
           ) : (
-            <pre className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap">
+            <pre className="max-h-96 overflow-auto rounded-md border bg-subtle/40 p-3 font-mono text-xs whitespace-pre-wrap">
               {logsQuery.data?.text ?? logsQuery.error?.message ?? "暂无日志"}
             </pre>
           )}

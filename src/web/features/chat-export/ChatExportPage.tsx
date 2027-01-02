@@ -313,14 +313,14 @@ const QqExportTab = () => {
               </Select>
             </div>
 
-            <div className="flex flex-col gap-1 rounded-md border bg-muted/30 px-3 py-2">
+            <div className="flex flex-col gap-1 rounded-md border bg-subtle/30 px-3 py-2">
               <span className="text-xs text-muted-foreground">当前账号</span>
               <span className="truncate text-sm font-medium">
                 {status?.summary.accountUin ?? "尚未同步"}
               </span>
             </div>
 
-            <div className="flex flex-col gap-1 rounded-md border bg-muted/30 px-3 py-2">
+            <div className="flex flex-col gap-1 rounded-md border bg-subtle/30 px-3 py-2">
               <span className="text-xs text-muted-foreground">
                 本地归档数据
               </span>
@@ -330,7 +330,7 @@ const QqExportTab = () => {
               </span>
             </div>
 
-            <div className="flex flex-col gap-1 rounded-md border bg-muted/30 px-3 py-2">
+            <div className="flex flex-col gap-1 rounded-md border bg-subtle/30 px-3 py-2">
               <span className="text-xs text-muted-foreground">上次同步</span>
               <span className="truncate text-sm font-medium">
                 {status?.summary.syncedAt
@@ -411,7 +411,7 @@ const QqExportTab = () => {
                     className={`flex w-full flex-col gap-1 rounded-md border px-3 py-2 text-left transition-colors ${
                       selected
                         ? "border-primary bg-primary/5"
-                        : "border-border hover:bg-muted/60"
+                        : "border-border hover:bg-subtle/60"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -570,7 +570,7 @@ const QqExportTab = () => {
               </div>
 
               {latestJob ? (
-                <div className="flex flex-col gap-2 rounded-md border bg-muted/20 p-3">
+                <div className="flex flex-col gap-2 rounded-md border bg-subtle/20 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       <Badge

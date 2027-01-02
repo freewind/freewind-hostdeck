@@ -317,7 +317,7 @@ export const QqComposer = ({
       {hasAttachments ? (
         <div className="flex flex-col gap-1.5">
           {replyTo ? (
-            <div className="flex min-w-0 items-center gap-2 rounded-md border-l-2 border-primary bg-muted/40 px-2 py-1 text-xs">
+            <div className="flex min-w-0 items-center gap-2 rounded-md border-l-2 border-primary bg-subtle/40 px-2 py-1 text-xs">
               <Reply className="size-3.5 shrink-0 text-primary" />
               <span className="min-w-0 flex-1 truncate">
                 <span className="font-medium">回复 {replyTo.senderName}</span>
@@ -361,7 +361,7 @@ export const QqComposer = ({
               ))}
 
               {image ? (
-                <div className="flex max-w-full items-center gap-2 rounded-md border bg-muted/30 p-1 pr-1.5 text-xs">
+                <div className="flex max-w-full items-center gap-2 rounded-md border bg-subtle/30 p-1 pr-1.5 text-xs">
                   <img
                     src={image.previewUrl}
                     alt="待发送图片预览"
@@ -624,7 +624,7 @@ export const QqComposer = ({
           {sendContext ? (
             <div
               title={`发送身份：${sendContext.senderName} → 发送对象：${sendContext.targetLabel}`}
-              className="flex max-w-full min-w-0 items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground"
+              className="flex max-w-full min-w-0 items-center gap-1.5 rounded-md border bg-subtle/40 px-2 py-1 text-[11px] text-muted-foreground"
             >
               <QqAvatar
                 src={sendContext.senderAvatar}

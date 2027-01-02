@@ -496,7 +496,7 @@ export const ActionsTab = ({ onOpenAdb, onOpenScrcpy }: ActionsTabProps) => {
                   </div>
 
                   {latestRun ? (
-                    <div className="flex flex-col gap-2 rounded-md border bg-muted/30 p-2.5">
+                    <div className="flex flex-col gap-2 rounded-md border bg-subtle/30 p-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                         <span className="font-medium">{latestRun.summary}</span>
                         <span className="text-muted-foreground">
@@ -727,7 +727,7 @@ export const ActionsTab = ({ onOpenAdb, onOpenScrcpy }: ActionsTabProps) => {
             </div>
 
             {form.autoLogin ? (
-              <div className="flex flex-col gap-3 rounded-md border bg-muted/20 p-3">
+              <div className="flex flex-col gap-3 rounded-md border bg-subtle/20 p-3">
                 {form.packageName === QQ_PACKAGE ? (
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor="action-qq-pick">

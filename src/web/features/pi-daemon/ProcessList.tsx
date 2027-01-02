@@ -36,7 +36,7 @@ export const ProcessTable = ({ processes, onSelect }: ProcessTableProps) => (
           <TableRow
             key={process.id}
             tabIndex={0}
-            className="cursor-pointer hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+            className="cursor-pointer hover:bg-subtle/50 focus-visible:bg-subtle/50 focus-visible:outline-none"
             onClick={() => onSelect(process.id)}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
@@ -107,7 +107,7 @@ export const ProcessCardList = ({ processes, onSelect }: ProcessTableProps) => (
       <li key={process.id}>
         <button
           type="button"
-          className="flex w-full cursor-pointer flex-col gap-2 rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+          className="flex w-full cursor-pointer flex-col gap-2 rounded-lg border p-3 text-left transition-colors hover:bg-subtle/50 focus-visible:bg-subtle/50 focus-visible:outline-none"
           onClick={() => onSelect(process.id)}
         >
           <div className="flex items-center gap-2">

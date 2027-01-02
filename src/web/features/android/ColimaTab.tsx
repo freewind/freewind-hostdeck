@@ -1095,7 +1095,7 @@ export const ColimaTab = ({
             const category = group.image ? imageCategory(group.image) : null
             return (
               <Card key={group.key} className="overflow-hidden py-0">
-                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b bg-muted/30 px-3 py-2">
+                <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b bg-subtle/30 px-3 py-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <Layers className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="text-xs text-muted-foreground">镜像</span>
@@ -1346,7 +1346,7 @@ export const ColimaTab = ({
                   className={`rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors ${
                     draft.restartPolicy === policy
                       ? "border-primary bg-primary/5 font-medium"
-                      : "hover:bg-muted/60"
+                      : "hover:bg-subtle/60"
                   }`}
                 >
                   {RESTART_LABELS[policy]}
@@ -1724,7 +1724,7 @@ export const ColimaTab = ({
           {logsQuery.isPending ? (
             <Skeleton className="h-64" />
           ) : (
-            <pre className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap">
+            <pre className="max-h-96 overflow-auto rounded-md border bg-subtle/40 p-3 font-mono text-xs whitespace-pre-wrap">
               {logsQuery.data?.lines.join("\n") ||
                 logsQuery.error?.message ||
                 "暂无日志"}

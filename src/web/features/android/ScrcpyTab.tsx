@@ -690,7 +690,7 @@ export const ScrcpyTab = ({
             />
           </div>
 
-          <div className="flex flex-col gap-2 rounded-md border bg-muted/30 p-3">
+          <div className="flex flex-col gap-2 rounded-md border bg-subtle/30 p-3">
             <div className="text-xs text-muted-foreground">命令预览</div>
             <code className="break-all font-mono text-xs">
               {commandPreview}
@@ -792,7 +792,7 @@ export const ScrcpyTab = ({
           {logsQuery.isPending ? (
             <Skeleton className="h-64" />
           ) : (
-            <pre className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap">
+            <pre className="max-h-96 overflow-auto rounded-md border bg-subtle/40 p-3 font-mono text-xs whitespace-pre-wrap">
               {logsQuery.data?.text ?? logsQuery.error?.message ?? "暂无日志"}
             </pre>
           )}

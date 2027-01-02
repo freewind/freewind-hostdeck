@@ -190,7 +190,7 @@ export const StatusCards = ({
               <div
                 key={node.name}
                 title={`${node.chainText}（${node.connections} 条连接）`}
-                className="flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/40 px-2.5 py-1 text-xs"
+                className="flex min-w-0 items-center justify-between gap-2 rounded-md border bg-subtle/40 px-2.5 py-1 text-xs"
               >
                 <span className="min-w-0 truncate font-medium">
                   {node.chainText}

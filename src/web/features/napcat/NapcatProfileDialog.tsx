@@ -161,7 +161,7 @@ export const NapcatProfileDialog = ({
           </p>
         ) : (
           <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-3 rounded-md border bg-muted/20 p-3">
+            <div className="flex items-center gap-3 rounded-md border bg-subtle/20 p-3">
               <QqAvatar
                 src={getQqAvatarUrl(
                   "private",
@@ -300,7 +300,7 @@ export const NapcatProfileDialog = ({
                 </Button>
               </div>
               {avatarPreviewUrl ? (
-                <div className="flex items-center gap-2.5 rounded-md border bg-muted/20 p-2">
+                <div className="flex items-center gap-2.5 rounded-md border bg-subtle/20 p-2">
                   <img
                     src={avatarPreviewUrl}
                     alt="新头像预览"

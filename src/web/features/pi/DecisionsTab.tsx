@@ -391,7 +391,7 @@ export const DecisionsTab = () => {
 
             <div className="space-y-1">
               <Label>配置文件路径</Label>
-              <p className="break-all rounded-md bg-muted px-3 py-2 font-mono text-xs text-muted-foreground">
+              <p className="break-all rounded-md bg-subtle px-3 py-2 font-mono text-xs text-muted-foreground">
                 {query.data.configPath}
               </p>
             </div>

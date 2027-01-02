@@ -226,7 +226,7 @@ export const MediaIndexDiscoveryDialog = ({
         ) : null}
 
         {query.isFetching && !query.isLoading ? (
-          <div className="space-y-1.5 rounded-md border bg-muted/30 p-2.5">
+          <div className="space-y-1.5 rounded-md border bg-subtle/30 p-2.5">
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium">
                 {query.progress?.stage === "aggregating"

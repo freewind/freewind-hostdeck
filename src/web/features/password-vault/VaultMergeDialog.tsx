@@ -170,7 +170,7 @@ export const VaultMergeDialog = ({
           onSubmit={(event) => void handleSubmit(event)}
           className="space-y-3"
         >
-          <div className="space-y-1.5 rounded-md border bg-muted/30 p-2.5 text-xs">
+          <div className="space-y-1.5 rounded-md border bg-subtle/30 p-2.5 text-xs">
             <div className="font-medium text-foreground">
               待合并版本（{versionGroups.length} 个）
             </div>

@@ -257,7 +257,7 @@ export const PortTable = (props: PortTableProps) => {
                       </TooltipContent>
                     </Tooltip>
                   </TableCell>
-                  <TableCell className="sticky right-0 z-10 w-[1%] whitespace-nowrap bg-background group-hover:bg-muted/50 group-data-[state=selected]:bg-muted">
+                  <TableCell className="sticky right-0 z-10 w-[1%] whitespace-nowrap bg-background group-hover:bg-subtle/50 group-data-[state=selected]:bg-subtle">
                     <RowActions
                       port={group.port}
                       busy={model.killBusy}
@@ -277,7 +277,7 @@ export const PortTable = (props: PortTableProps) => {
 
                 {open ? (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={10} className="bg-muted/20 p-0">
+                    <TableCell colSpan={10} className="bg-subtle/20 p-0">
                       <ItemGroup className="gap-1 p-2 pl-8">
                         {group.bindings.map((item) => (
                           <BindingDetail

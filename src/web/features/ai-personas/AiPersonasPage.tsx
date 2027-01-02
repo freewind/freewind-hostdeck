@@ -132,11 +132,11 @@ export const AiPersonasPage = () => {
       ) : personasQuery.isPending ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {SKELETON_KEYS.map((key) => (
-            <Skeleton key={key} className="h-48 w-full rounded-xl" />
+            <Skeleton key={key} className="h-48 w-full rounded-lg" />
           ))}
         </div>
       ) : filteredPersonas.length === 0 ? (
-        <Empty className="border bg-card py-12">
+        <Empty className="border bg-surface py-12">
           <EmptyHeader>
             <EmptyTitle>
               {personas.length === 0 ? "还没有 AI 角色" : "没有匹配的角色"}
@@ -185,7 +185,7 @@ export const AiPersonasPage = () => {
                     {persona.tagline}
                   </p>
                 ) : null}
-                <p className="line-clamp-3 rounded-md bg-muted/60 px-2.5 py-2 leading-relaxed">
+                <p className="line-clamp-3 rounded-md bg-subtle/60 px-2.5 py-2 leading-relaxed">
                   {persona.stylePrompt}
                 </p>
                 {persona.strengths.length > 0 || persona.hobbies.length > 0 ? (

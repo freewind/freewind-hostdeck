@@ -108,7 +108,7 @@ const SpeedBar = ({
   const pct = max > 0 ? Math.max(2, Math.min(100, (value / max) * 100)) : 0
   return (
     <div className="flex min-w-40 items-center gap-2.5">
-      <div className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-muted">
+      <div className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-subtle">
         <div
           className={`h-full rounded-full ${colorClass}`}
           style={{ width: `${pct}%` }}
@@ -572,7 +572,7 @@ export const GlobalSpeedtestPage = () => {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="sticky left-0 z-10 min-w-44 bg-card">
+                      <TableHead className="sticky left-0 z-10 min-w-44 bg-surface">
                         <div className="flex items-center gap-2">
                           <Checkbox
                             checked={allPairsChecked}
@@ -630,7 +630,7 @@ export const GlobalSpeedtestPage = () => {
                       const rowState = getHostCheckState(rowHost.id)
                       return (
                         <TableRow key={rowHost.id}>
-                          <TableCell className="sticky left-0 z-10 bg-card">
+                          <TableCell className="sticky left-0 z-10 bg-surface">
                             <div className="flex items-center gap-2">
                               <Checkbox
                                 checked={rowState.checked}
@@ -686,7 +686,7 @@ export const GlobalSpeedtestPage = () => {
                               return (
                                 <TableCell
                                   key={colHost.id}
-                                  className="bg-muted/40 text-center text-xs text-muted-foreground"
+                                  className="bg-subtle/40 text-center text-xs text-muted-foreground"
                                 >
                                   —
                                 </TableCell>
@@ -701,7 +701,7 @@ export const GlobalSpeedtestPage = () => {
                               return (
                                 <TableCell
                                   key={colHost.id}
-                                  className="bg-muted/40 text-center text-xs text-muted-foreground"
+                                  className="bg-subtle/40 text-center text-xs text-muted-foreground"
                                   title={`已选择 ${colHost.name} ↔ ${rowHost.name}，取消后可选`}
                                 >
                                   —
@@ -715,7 +715,7 @@ export const GlobalSpeedtestPage = () => {
                                 className={
                                   checked
                                     ? "bg-primary/5 p-0 text-center transition-colors"
-                                    : "p-0 text-center transition-colors hover:bg-muted/40"
+                                    : "p-0 text-center transition-colors hover:bg-subtle/40"
                                 }
                               >
                                 <label
@@ -898,7 +898,7 @@ export const GlobalSpeedtestPage = () => {
                     })}
 
                     {running && currentPair ? (
-                      <TableRow className="bg-muted/30">
+                      <TableRow className="bg-subtle/30">
                         <TableCell>
                           <div className="flex items-center gap-2 text-sm font-medium whitespace-nowrap">
                             <HostDisplay

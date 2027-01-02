@@ -458,7 +458,7 @@ export const MediaToolbar = ({
       </div>
 
       {selectedItems.length > 0 || selectionMode ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-subtle/40 px-3 py-1.5 text-xs">
           <div className="flex items-center gap-2">
             <Badge variant="secondary">已选 {selectedItems.length} 项</Badge>
             <span className="hidden text-muted-foreground sm:inline">

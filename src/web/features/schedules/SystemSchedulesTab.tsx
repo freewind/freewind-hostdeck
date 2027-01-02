@@ -688,14 +688,14 @@ export const SystemSchedulesTab = () => {
           </DialogHeader>
           {runResult ? (
             <div className="space-y-3">
-              <div className="rounded border bg-muted/40 px-2.5 py-1.5 font-mono text-xs">
+              <div className="rounded border bg-subtle/40 px-2.5 py-1.5 font-mono text-xs">
                 {runResult.command}
               </div>
               <div className="space-y-1">
                 <div className="text-xs font-medium text-muted-foreground">
                   标准输出（stdout）
                 </div>
-                <ScrollArea className="max-h-48 rounded border bg-muted/40 p-2.5">
+                <ScrollArea className="max-h-48 rounded border bg-subtle/40 p-2.5">
                   <pre className="whitespace-pre-wrap break-all font-mono text-xs">
                     {runResult.stdout || "（无输出）"}
                   </pre>
@@ -705,7 +705,7 @@ export const SystemSchedulesTab = () => {
                 <div className="text-xs font-medium text-muted-foreground">
                   错误输出（stderr）
                 </div>
-                <ScrollArea className="max-h-48 rounded border bg-muted/40 p-2.5">
+                <ScrollArea className="max-h-48 rounded border bg-subtle/40 p-2.5">
                   <pre className="whitespace-pre-wrap break-all font-mono text-xs text-destructive">
                     {runResult.stderr || "（无错误输出）"}
                   </pre>
@@ -729,7 +729,7 @@ export const SystemSchedulesTab = () => {
               {logDialog?.path ?? "未配置日志路径"}
             </DialogDescription>
           </DialogHeader>
-          <ScrollArea className="max-h-80 rounded border bg-muted/40 p-2.5">
+          <ScrollArea className="max-h-80 rounded border bg-subtle/40 p-2.5">
             <pre className="whitespace-pre-wrap break-all font-mono text-xs">
               {logDialog?.content}
             </pre>

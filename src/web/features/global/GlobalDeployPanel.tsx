@@ -696,7 +696,7 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
       ) : null}
 
       {showJobBanner && latestJob ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-surface px-3 py-2 text-xs">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Badge variant={jobStatusMeta(latestJob.status).variant}>
               {jobStatusMeta(latestJob.status).label}
@@ -772,11 +772,11 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
       {selfDeployQuery.isLoading ? (
         <Skeleton className="h-64 w-full" />
       ) : hosts.length === 0 ? (
-        <div className="rounded-lg border bg-card py-10 text-center text-sm text-muted-foreground">
+        <div className="rounded-lg border bg-surface py-10 text-center text-sm text-muted-foreground">
           暂无已启用的主机
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border bg-card">
+        <div className="overflow-hidden rounded-lg border bg-surface">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -1200,7 +1200,7 @@ export const GlobalDeployPanel = ({ state }: GlobalDeployPanelProps) => {
             </Table>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-subtle/20 px-3 py-2">
             <div className="text-xs text-muted-foreground">
               {!selectedSource ? (
                 <span>① 请先在表中点击「编译」或「设为源」</span>

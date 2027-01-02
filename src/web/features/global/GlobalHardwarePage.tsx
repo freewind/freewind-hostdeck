@@ -417,7 +417,7 @@ export const GlobalHardwarePage = ({
                 <TableBody>
                   {sections.map((section) => (
                     <Fragment key={section.title}>
-                      <tr className="border-b bg-muted/40">
+                      <tr className="border-b bg-subtle/40">
                         <td
                           colSpan={hosts.length + 1}
                           className="sticky left-0 px-3 py-1.5 text-xs font-semibold text-muted-foreground"

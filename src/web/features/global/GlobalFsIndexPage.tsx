@@ -159,7 +159,7 @@ const hostMountsSignature = (items: FsIndexMountInfo[]): string => {
 }
 
 const sectionRowClass =
-  "border-y bg-muted/50 text-[11px] font-semibold tracking-wide text-muted-foreground"
+  "border-y bg-subtle/50 text-[11px] font-semibold tracking-wide text-muted-foreground"
 
 type RuleRowSpec = {
   id: string

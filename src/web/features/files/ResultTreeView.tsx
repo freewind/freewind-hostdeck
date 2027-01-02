@@ -271,14 +271,16 @@ const TreeDirBranch = ({
           <div
             className={cn(
               "group flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors",
-              isSelected ? "bg-primary/12 text-foreground" : "hover:bg-muted/60"
+              isSelected
+                ? "bg-primary/12 text-foreground"
+                : "hover:bg-subtle/60"
             )}
             style={{ paddingLeft: `${8 + indentPx}px` }}
           >
             <button
               type="button"
               className={cn(
-                "flex size-5 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-muted",
+                "flex size-5 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-subtle",
                 !hasChildren && "invisible"
               )}
               aria-label={
@@ -495,7 +497,7 @@ const TreeDirBranch = ({
                       "group flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors",
                       fileSelected
                         ? "bg-primary/15 text-foreground"
-                        : "hover:bg-muted/50"
+                        : "hover:bg-subtle/50"
                     )}
                     style={{ paddingLeft: `${8 + fileIndentPx}px` }}
                   >
@@ -677,7 +679,7 @@ export const ResultTreeView = ({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* 树控制条 */}
-      <div className="flex flex-wrap items-center gap-2 border-b bg-muted/15 px-3 py-1.5 text-xs">
+      <div className="flex flex-wrap items-center gap-2 border-b bg-subtle/15 px-3 py-1.5 text-xs">
         <span className="text-muted-foreground">
           <strong>{tree.totalDirs.toLocaleString()}</strong> 个目录 ·{" "}
           <strong>{tree.totalFiles.toLocaleString()}</strong> 个文件 ·{" "}

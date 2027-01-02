@@ -386,7 +386,7 @@ export const ControlTab = ({ device }: ControlTabProps) => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <pre className="max-h-64 overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all">
+            <pre className="max-h-64 overflow-auto rounded-md bg-subtle p-3 font-mono text-xs whitespace-pre-wrap break-all">
               {lastOutput}
             </pre>
           </CardContent>

@@ -690,7 +690,7 @@ export const McpBridgePage = () => {
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="max-h-[540px] overflow-auto rounded-md border bg-muted/30 p-3 font-mono text-xs leading-relaxed">
+                <div className="max-h-[540px] overflow-auto rounded-md border bg-subtle/30 p-3 font-mono text-xs leading-relaxed">
                   {perfQuery.data?.content ? (
                     <pre className="whitespace-pre-wrap break-words">
                       {perfQuery.data.content}

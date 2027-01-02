@@ -100,7 +100,7 @@ export const TasksTab = ({ tasks }: { tasks: DownloadTask[] }) => {
                     </CardTitle>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[length:var(--fw-font-xs)] text-muted-foreground">
+                    <span className="font-mono text-[length:var(--fw-font-sm)] text-muted-foreground">
                       {task.engine}
                     </span>
                     {task.status === "queued" || task.status === "running" ? (
@@ -120,7 +120,7 @@ export const TasksTab = ({ tasks }: { tasks: DownloadTask[] }) => {
                 {task.progress !== null ? (
                   <div className="flex flex-col gap-1">
                     <Progress value={task.progress} trackClassName="h-2" />
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[length:var(--fw-font-xs)] text-muted-foreground tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[length:var(--fw-font-sm)] text-muted-foreground tabular-nums">
                       <span>{task.progress.toFixed(1)}%</span>
                       <div className="flex items-center gap-3">
                         {task.downloadedBytes !== null ? (
@@ -138,7 +138,7 @@ export const TasksTab = ({ tasks }: { tasks: DownloadTask[] }) => {
                   </div>
                 ) : null}
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[length:var(--fw-font-xs)] text-muted-foreground tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[length:var(--fw-font-sm)] text-muted-foreground tabular-nums">
                   <span>创建：{formatTime(task.createdAt)}</span>
                   {task.finishedAt ? (
                     <span>结束：{formatTime(task.finishedAt)}</span>
@@ -151,13 +151,13 @@ export const TasksTab = ({ tasks }: { tasks: DownloadTask[] }) => {
                 </div>
 
                 {task.error ? (
-                  <div className="rounded-[var(--radius-sm)] bg-destructive/10 px-2.5 py-1.5 text-[length:var(--fw-font-xs)] text-destructive">
+                  <div className="rounded-[var(--radius-sm)] bg-destructive/10 px-2.5 py-1.5 text-[length:var(--fw-font-sm)] text-destructive">
                     {task.error}
                   </div>
                 ) : null}
 
                 {task.logTail ? (
-                  <pre className="max-h-40 overflow-auto rounded-[var(--radius-md)] border border-border bg-muted/40 p-2 font-mono text-[11px] leading-relaxed text-muted-foreground whitespace-pre-wrap break-all">
+                  <pre className="max-h-40 overflow-auto rounded-[var(--radius-md)] border border-border bg-subtle/40 p-2 font-mono text-[11px] leading-relaxed text-muted-foreground whitespace-pre-wrap break-all">
                     {task.logTail}
                   </pre>
                 ) : null}

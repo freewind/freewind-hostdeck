@@ -325,7 +325,7 @@ export const CertificatesPage = () => {
               return (
                 <div
                   key={cert.id}
-                  className="flex flex-col gap-2 rounded-lg border bg-card p-3 transition-colors hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-2 rounded-lg border bg-surface p-3 transition-colors hover:bg-subtle/20 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <button
                     type="button"

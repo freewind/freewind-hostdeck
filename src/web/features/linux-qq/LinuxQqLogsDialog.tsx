@@ -33,7 +33,7 @@ export const LinuxQqLogsDialog = ({
         {logsQuery.isPending ? (
           <Skeleton className="h-64 w-full" />
         ) : (
-          <pre className="max-h-[55dvh] overflow-auto rounded-md border bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all">
+          <pre className="max-h-[55dvh] overflow-auto rounded-md border bg-subtle p-3 font-mono text-xs whitespace-pre-wrap break-all">
             {logsQuery.data?.logs || "（暂无日志输出）"}
           </pre>
         )}

@@ -225,7 +225,7 @@ export const MediaSampleGroupsView = ({
                   }}
                   className="pt-2 pb-1.5"
                 >
-                  <div className="flex items-center gap-2 rounded-md border bg-muted/50 px-2.5 py-1.5">
+                  <div className="flex items-center gap-2 rounded-md border bg-subtle/50 px-2.5 py-1.5">
                     <Folder
                       className="size-4 shrink-0 text-muted-foreground"
                       aria-hidden="true"
@@ -346,12 +346,12 @@ export const MediaSampleGroupsView = ({
                 className="pb-3"
               >
                 <div
-                  className={`overflow-hidden rounded-md border bg-card ${
+                  className={`overflow-hidden rounded-md border bg-surface ${
                     selected ? "ring-2 ring-primary ring-offset-1" : ""
                   }`}
                 >
                   {/* 组头：显示视频文件名、样图张数、大小与时长 */}
-                  <div className="flex items-center gap-2 border-b bg-muted/35 px-3 py-2">
+                  <div className="flex items-center gap-2 border-b bg-subtle/35 px-3 py-2">
                     <button
                       type="button"
                       aria-label={`选择 ${item.name}`}
@@ -393,7 +393,7 @@ export const MediaSampleGroupsView = ({
                       type="button"
                       aria-label={`播放 ${item.name}`}
                       onClick={(event) => onOpenItem(item, event)}
-                      className="group @container relative aspect-video cursor-pointer overflow-hidden rounded border bg-muted/30 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="group @container relative aspect-video cursor-pointer overflow-hidden rounded border bg-subtle/30 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <MediaThumbImage
                         url={mediaThumbUrl(item.id)}
@@ -433,7 +433,7 @@ export const MediaSampleGroupsView = ({
                             index: idx,
                           })
                         }
-                        className="group relative aspect-video cursor-pointer overflow-hidden rounded border bg-muted/30 transition hover:ring-2 hover:ring-primary"
+                        className="group relative aspect-video cursor-pointer overflow-hidden rounded border bg-subtle/30 transition hover:ring-2 hover:ring-primary"
                       >
                         <MediaThumbImage
                           url={mediaSampleLiveFrameUrl(item.id, frameNum, {
@@ -450,7 +450,7 @@ export const MediaSampleGroupsView = ({
                   </div>
 
                   {/* 组尾操作栏：只针对视频文件本身 */}
-                  <div className="flex items-center justify-between gap-2 border-t bg-muted/20 px-2 py-1">
+                  <div className="flex items-center justify-between gap-2 border-t bg-subtle/20 px-2 py-1">
                     {isTrash ? (
                       <>
                         <Button

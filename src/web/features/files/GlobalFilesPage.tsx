@@ -549,7 +549,7 @@ export const GlobalFilesPage = () => {
               type="button"
               aria-label="清空剪贴板"
               onClick={() => setClipboard(null)}
-              className="ml-0.5 cursor-pointer rounded hover:bg-muted"
+              className="ml-0.5 cursor-pointer rounded hover:bg-subtle"
             >
               <X className="size-3" />
             </button>

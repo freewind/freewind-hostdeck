@@ -391,7 +391,7 @@ export const ExternalRulesSection = (props: ExternalRulesSectionProps) => {
                 <p>
                   请先修正下方语法或环境问题后再应用，避免配置处于异常状态。
                 </p>
-                <div className="mt-2 max-w-full overflow-x-auto rounded-md border bg-muted/40">
+                <div className="mt-2 max-w-full overflow-x-auto rounded-md border bg-subtle/40">
                   <ul className="w-max min-w-full p-2 font-mono text-xs">
                     {props.unsupportedSamples.map((sample) => (
                       <li key={sample} className="whitespace-pre">

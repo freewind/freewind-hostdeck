@@ -256,7 +256,7 @@ const DirectoryGroupHeader = ({
   const headerRow = (
     <div
       title={subtitle}
-      className="flex items-start justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5"
+      className="flex items-start justify-between gap-2 rounded-md border bg-subtle/40 px-3 py-1.5"
     >
       <div className="flex min-w-0 items-start gap-2">
         <Folder

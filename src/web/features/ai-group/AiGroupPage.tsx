@@ -69,7 +69,7 @@ const PersonaList = ({
       <div
         key={persona.id}
         className={cn(
-          "flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/70",
+          "flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-subtle/70",
           !persona.enabled && "opacity-50"
         )}
       >
@@ -357,7 +357,7 @@ export const AiGroupPage = ({
 
       <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
         {/* 桌面端左侧常驻群友状态栏 */}
-        <aside className="hidden w-64 shrink-0 flex-col overflow-hidden rounded-xl border bg-card md:flex">
+        <aside className="hidden w-64 shrink-0 flex-col overflow-hidden rounded-lg border bg-surface md:flex">
           <div className="flex items-center justify-between border-b px-3 py-2">
             <span className="text-xs font-semibold">
               群友（{personas.length}）
@@ -381,7 +381,7 @@ export const AiGroupPage = ({
         </aside>
 
         {/* 主聊天区 */}
-        <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
+        <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-surface">
           <div
             ref={scrollContainerRef}
             className="flex-1 overflow-y-auto px-2 py-3"
@@ -501,7 +501,7 @@ export const AiGroupPage = ({
             {replyTo || pendingMeme ? (
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 {replyTo ? (
-                  <div className="inline-flex max-w-full items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs">
+                  <div className="inline-flex max-w-full items-center gap-1 rounded-md bg-subtle px-2 py-1 text-xs">
                     <span className="truncate">
                       回复 {replyTo.senderName}：
                       {replyTo.text || replyTo.meme?.label || "消息"}
@@ -516,7 +516,7 @@ export const AiGroupPage = ({
                   </div>
                 ) : null}
                 {pendingMeme ? (
-                  <div className="inline-flex items-center gap-1.5 rounded-md border bg-muted/50 px-2 py-1 text-xs">
+                  <div className="inline-flex items-center gap-1.5 rounded-md border bg-subtle/50 px-2 py-1 text-xs">
                     <img
                       src={pendingMeme.fileUrl}
                       alt={pendingMeme.label}
@@ -543,7 +543,7 @@ export const AiGroupPage = ({
                   title={face.label}
                   aria-label={`插入表情 ${face.label}`}
                   onClick={() => setText((prev) => prev + face.token)}
-                  className="shrink-0 rounded px-1.5 py-0.5 text-base leading-none hover:bg-muted"
+                  className="shrink-0 rounded px-1.5 py-0.5 text-base leading-none hover:bg-subtle"
                 >
                   {face.token === "[旺柴]" ? <ShibaFaceIcon /> : face.icon}
                 </button>
@@ -649,7 +649,7 @@ export const AiGroupPage = ({
             </DialogDescription>
           </DialogHeader>
           {coachTarget ? (
-            <div className="rounded-md border-l-2 border-amber-500/60 bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground">
+            <div className="rounded-md border-l-2 border-amber-500/60 bg-subtle/60 px-2.5 py-1.5 text-xs text-muted-foreground">
               <span className="font-medium text-foreground/90">
                 #{coachTarget.id} {coachTarget.senderName}：
               </span>

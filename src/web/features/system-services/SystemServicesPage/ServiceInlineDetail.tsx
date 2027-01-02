@@ -211,7 +211,7 @@ export const ServiceInlineDetail = ({
   const policies = policyBadges(service)
 
   return (
-    <div className="min-w-0 border-l-2 border-primary/50 bg-muted/20 p-3 md:p-4">
+    <div className="min-w-0 border-l-2 border-primary/50 bg-subtle/20 p-3 md:p-4">
       <div className="min-w-0 space-y-3">
         <Tabs
           value={tab}

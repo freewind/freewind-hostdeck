@@ -251,7 +251,7 @@ export const LinuxQqHistoryPanel = ({
           ) : null}
         </div>
 
-        <div className="max-h-56 overflow-y-auto rounded border bg-muted/30 p-2">
+        <div className="max-h-56 overflow-y-auto rounded border bg-subtle/30 p-2">
           {historyQuery.isPending ? (
             <p className="text-xs text-muted-foreground">读取归档记录中...</p>
           ) : historyQuery.error ? (

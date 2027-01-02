@@ -106,7 +106,7 @@ export const ActiveJobCard = ({
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
         {progressPercent !== null ? (
-          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
             <div
               className="h-full bg-primary transition-all"
               style={{ width: `${progressPercent}%` }}
@@ -114,7 +114,7 @@ export const ActiveJobCard = ({
           </div>
         ) : null}
         {job.logs.length > 0 ? (
-          <pre className="max-h-40 overflow-auto rounded-md bg-muted p-2 text-xs leading-relaxed">
+          <pre className="max-h-40 overflow-auto rounded-md bg-subtle p-2 text-xs leading-relaxed">
             {job.logs.slice(-20).join("\n")}
           </pre>
         ) : null}
@@ -191,7 +191,7 @@ export const JobHistoryCard = ({
                 </div>
               ) : null}
               {job.logs.length > 0 ? (
-                <pre className="mt-2 max-h-36 overflow-auto rounded bg-muted p-2 text-xs">
+                <pre className="mt-2 max-h-36 overflow-auto rounded bg-subtle p-2 text-xs">
                   {job.logs.slice(-15).join("\n")}
                 </pre>
               ) : null}

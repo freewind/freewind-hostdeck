@@ -838,7 +838,7 @@ export const CleanupPage = () => {
             </div>
 
             {/* 分类总览（始终保留在主页面，明细通过 Dialog 弹出） */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-dashed bg-muted/20 px-3 py-2.5 text-xs">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-dashed bg-subtle/20 px-3 py-2.5 text-xs">
               <span className="text-muted-foreground">
                 ① 先点卡片上的 <strong className="text-foreground">扫描</strong>{" "}
                 按需统计体积；② 确认后直接点分类或单项右侧的{" "}
@@ -902,7 +902,7 @@ export const CleanupPage = () => {
                     </CardHeader>
 
                     <CardContent className="flex flex-col gap-3 pt-0">
-                      <div className="rounded-md bg-muted/40 px-3 py-2">
+                      <div className="rounded-md bg-subtle/40 px-3 py-2">
                         {catDeleting ? (
                           <div className="flex flex-col gap-1.5 text-xs">
                             <div className="flex items-center justify-between gap-2">
@@ -1086,7 +1086,7 @@ export const CleanupPage = () => {
                   {topMeasuredItems.map((item) => (
                     <div
                       key={item.path}
-                      className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30"
+                      className="flex items-center gap-3 px-4 py-2.5 hover:bg-subtle/30"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -1334,7 +1334,7 @@ export const CleanupPage = () => {
                   {detailItems.map((item) => {
                     const expanded = expandedPaths.has(item.path)
                     return (
-                      <div key={item.path} className="hover:bg-muted/30">
+                      <div key={item.path} className="hover:bg-subtle/30">
                         <div className="flex items-center gap-2 px-3 py-2">
                           <button
                             type="button"
@@ -1409,7 +1409,7 @@ export const CleanupPage = () => {
                           </div>
                         </div>
                         {expanded ? (
-                          <div className="flex flex-col gap-1 border-t bg-muted/20 px-9 py-2 text-xs text-muted-foreground">
+                          <div className="flex flex-col gap-1 border-t bg-subtle/20 px-9 py-2 text-xs text-muted-foreground">
                             <div className="break-all font-mono">
                               {shortPath(item.path, homeDir)}
                             </div>

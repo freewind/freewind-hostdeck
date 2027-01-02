@@ -84,7 +84,7 @@ const ToolTrial = (props: {
           render={
             <button
               type="button"
-              className="flex w-full min-w-0 items-start gap-2 rounded-lg p-3 text-left hover:bg-muted/50"
+              className="flex w-full min-w-0 items-start gap-2 rounded-lg p-3 text-left hover:bg-subtle/50"
             >
               <ChevronRight
                 aria-hidden="true"
@@ -186,7 +186,7 @@ const ToolTrial = (props: {
             ) : null}
 
             {props.lastRecord ? (
-              <div className="flex min-w-0 flex-col gap-2 rounded-lg border bg-muted/20 p-3">
+              <div className="flex min-w-0 flex-col gap-2 rounded-lg border bg-subtle/20 p-3">
                 <span className="text-xs font-medium">本次调用结果</span>
                 <ResultView record={props.lastRecord} />
               </div>

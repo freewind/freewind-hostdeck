@@ -414,8 +414,8 @@ export const SystemTab = ({ device }: SystemTabProps) => {
                       key={log.path}
                       className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs ${
                         activeLogPath === log.path
-                          ? "border-primary bg-muted/60"
-                          : "hover:bg-muted/40"
+                          ? "border-primary bg-subtle/60"
+                          : "hover:bg-subtle/40"
                       }`}
                     >
                       <button
@@ -469,7 +469,7 @@ export const SystemTab = ({ device }: SystemTabProps) => {
                   </AlertDescription>
                 </Alert>
               ) : logContentQuery.data ? (
-                <pre className="max-h-[460px] overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all">
+                <pre className="max-h-[460px] overflow-auto rounded-md bg-subtle p-3 font-mono text-xs whitespace-pre-wrap break-all">
                   {logContentQuery.data.content || "（空文件或二进制内容）"}
                 </pre>
               ) : (

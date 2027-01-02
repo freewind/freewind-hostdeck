@@ -23,7 +23,7 @@ export const MediaThumbImage = ({
     return (
       <div
         aria-hidden="true"
-        className="flex size-full items-center justify-center bg-muted/40"
+        className="flex size-full items-center justify-center bg-subtle/40"
       >
         {loading ? (
           <Spinner className="size-4 text-muted-foreground/60" />

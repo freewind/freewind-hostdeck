@@ -1179,7 +1179,7 @@ export const QqWorkspace = () => {
                   </div>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-lg)] border border-border bg-muted/30 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-lg)] border border-border bg-subtle/30 p-3">
                     <div>
                       <div className="text-sm font-medium">
                         QQ 网页官方注册页
@@ -1200,7 +1200,7 @@ export const QqWorkspace = () => {
                     </a>
                   </div>
 
-                  <div className="rounded-[var(--radius-lg)] border border-border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
+                  <div className="rounded-[var(--radius-lg)] border border-border bg-subtle/20 p-3 text-xs leading-relaxed text-muted-foreground">
                     <div className="mb-1 flex items-center gap-1.5 font-medium text-foreground">
                       <Smartphone className="size-3.5" />
                       <span>注册与防回收小贴士</span>

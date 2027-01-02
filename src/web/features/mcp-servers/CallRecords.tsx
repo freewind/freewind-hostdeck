@@ -105,7 +105,7 @@ export const CallRecords = (props: { serverId: string | null }) => {
               <button
                 type="button"
                 aria-expanded={open}
-                className="flex w-full min-w-0 flex-wrap items-center gap-2 rounded-lg p-3 text-left hover:bg-muted/50"
+                className="flex w-full min-w-0 flex-wrap items-center gap-2 rounded-lg p-3 text-left hover:bg-subtle/50"
                 onClick={() => setExpanded(open ? null : record.id)}
               >
                 <Badge variant={CALL_STATUS_VARIANTS[record.status]}>

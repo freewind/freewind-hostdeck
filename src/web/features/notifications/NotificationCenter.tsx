@@ -218,7 +218,7 @@ export const NotificationCenter = () => {
             </div>
           </div>
           <Separator />
-          <div className="flex items-center justify-between gap-2 bg-muted/40 px-3 py-1.5 text-xs">
+          <div className="flex items-center justify-between gap-2 bg-subtle/40 px-3 py-1.5 text-xs">
             <span className="text-muted-foreground">
               {permission === "granted"
                 ? "浏览器系统通知已开启"
@@ -264,7 +264,7 @@ export const NotificationCenter = () => {
                     <div
                       key={item.id}
                       className={`flex gap-2.5 px-3 py-2.5 text-xs ${
-                        isUnread ? "bg-muted/35" : ""
+                        isUnread ? "bg-subtle/35" : ""
                       }`}
                     >
                       <Icon
@@ -286,7 +286,7 @@ export const NotificationCenter = () => {
                           {item.message}
                         </p>
                         {item.detail ? (
-                          <p className="whitespace-pre-wrap break-words rounded bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground">
+                          <p className="whitespace-pre-wrap break-words rounded bg-subtle px-2 py-1 font-mono text-[11px] text-muted-foreground">
                             {item.detail}
                           </p>
                         ) : null}

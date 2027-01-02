@@ -38,9 +38,9 @@ export const MediaListRow = ({
   onToggleFavorite,
 }: MediaListRowProps) => (
   <div
-    className={`flex items-center gap-2 px-2.5 py-2 text-sm transition hover:bg-muted/40 ${
+    className={`flex items-center gap-2 px-2.5 py-2 text-sm transition hover:bg-subtle/40 ${
       isCurrentMusic ? "bg-primary/5" : ""
-    } ${selected ? "bg-muted/60" : ""}`}
+    } ${selected ? "bg-subtle/60" : ""}`}
   >
     <button
       type="button"
@@ -79,7 +79,7 @@ export const MediaListRow = ({
           item.kind === "photos" ? `预览 ${item.name}` : `播放 ${item.name}`
         }
         onClick={onOpen}
-        className="relative size-10 shrink-0 cursor-pointer overflow-hidden rounded border bg-muted/30"
+        className="relative size-10 shrink-0 cursor-pointer overflow-hidden rounded border bg-subtle/30"
       >
         <MediaThumbImage
           url={mediaThumbUrl(item.id)}

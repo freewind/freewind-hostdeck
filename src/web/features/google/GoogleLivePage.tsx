@@ -446,14 +446,14 @@ const renderExpandedDetails = (row: LiveTableRow) => {
   const res = row.result
   if (!res) {
     return (
-      <p className="bg-muted/20 p-3 text-xs text-muted-foreground">
+      <p className="bg-subtle/20 p-3 text-xs text-muted-foreground">
         尚未拉取该项数据，点击右侧「刷新」即可获取。
       </p>
     )
   }
 
   return (
-    <div className="space-y-3 bg-muted/20 p-3 text-xs">
+    <div className="space-y-3 bg-subtle/20 p-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
         <div className="flex flex-wrap items-center gap-2">
           {res.sourceLabel ? <span>来源：{res.sourceLabel}</span> : null}

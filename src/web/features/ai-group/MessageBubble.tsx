@@ -400,7 +400,7 @@ export const MessageBubble = ({
               {message.senderName}
             </button>
             {persona ? (
-              <span className="rounded bg-muted px-1 py-0.5 text-[10px]">
+              <span className="rounded bg-subtle px-1 py-0.5 text-[10px]">
                 {persona.badge}
               </span>
             ) : null}
@@ -413,7 +413,7 @@ export const MessageBubble = ({
         {replyTarget ? (
           <div
             className={cn(
-              "mb-1 max-w-full truncate rounded border-l-2 border-primary/50 bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground"
+              "mb-1 max-w-full truncate rounded border-l-2 border-primary/50 bg-subtle/60 px-2 py-0.5 text-[11px] text-muted-foreground"
             )}
           >
             {replyTarget.senderName}：
@@ -438,7 +438,7 @@ export const MessageBubble = ({
                         "select-text cursor-text rounded-2xl px-3 py-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap",
                         isMe
                           ? "rounded-tr-sm bg-primary text-primary-foreground selection:bg-primary-foreground/35 selection:text-primary-foreground"
-                          : "rounded-tl-sm bg-muted text-foreground"
+                          : "rounded-tl-sm bg-subtle text-foreground"
                       )}
                     >
                       {renderRichText(message.text)}
@@ -448,7 +448,7 @@ export const MessageBubble = ({
                   {message.meme ? (
                     <div
                       className={cn(
-                        "overflow-hidden rounded-xl border bg-background",
+                        "overflow-hidden rounded-lg border bg-background",
                         isPureMeme ? "p-1" : "p-0.5"
                       )}
                     >
@@ -518,7 +518,7 @@ export const MessageBubble = ({
                           aria-label="删除这条点评"
                           title="删除这条点评"
                           onClick={() => onDelete(note)}
-                          className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-destructive"
+                          className="rounded p-0.5 text-muted-foreground hover:bg-subtle hover:text-destructive"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -556,7 +556,7 @@ export const MessageBubble = ({
                     onReact(message, message.reaction === 1 ? null : 1)
                   }
                   className={cn(
-                    "rounded p-0.5 transition-colors hover:bg-muted",
+                    "rounded p-0.5 transition-colors hover:bg-subtle",
                     message.reaction === 1 &&
                       "text-emerald-600 dark:text-emerald-400"
                   )}
@@ -571,7 +571,7 @@ export const MessageBubble = ({
                     onReact(message, message.reaction === -1 ? null : -1)
                   }
                   className={cn(
-                    "rounded p-0.5 transition-colors hover:bg-muted",
+                    "rounded p-0.5 transition-colors hover:bg-subtle",
                     message.reaction === -1 &&
                       "text-rose-600 dark:text-rose-400"
                   )}

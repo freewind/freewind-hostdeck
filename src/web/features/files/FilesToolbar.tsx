@@ -208,7 +208,7 @@ export const FilesToolbar = ({
     search.minSizeMb > 0
 
   return (
-    <div className="flex flex-col border-b bg-muted/25">
+    <div className="flex flex-col border-b bg-subtle/25">
       {/* 主工具栏 */}
       <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-2">
         <Button
@@ -270,7 +270,7 @@ export const FilesToolbar = ({
           <button
             type="button"
             onClick={onOpenGoToFolder}
-            className="flex max-w-44 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold hover:bg-muted/80"
+            className="flex max-w-44 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold hover:bg-subtle/80"
             title="前往文件夹 (⌘⇧G)"
           >
             <span className="truncate">{title}</span>

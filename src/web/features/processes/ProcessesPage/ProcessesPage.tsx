@@ -191,7 +191,7 @@ export const ProcessesPage = () => {
       <ProcessTable
         model={model}
         resources={
-          <CollapsibleContent className="border-b bg-muted/20">
+          <CollapsibleContent className="border-b bg-subtle/20">
             <div className="flex flex-col gap-2 p-3">
               {model.overview === null ? (
                 <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -215,7 +215,7 @@ export const ProcessesPage = () => {
       />
 
       {model.checkedProcesses.length > 0 ? (
-        <div className="flex items-center gap-2 border-t bg-muted/40 px-4 py-2 text-[0.6875rem]">
+        <div className="flex items-center gap-2 border-t bg-subtle/40 px-4 py-2 text-[0.6875rem]">
           <span>已选 {model.checkedProcesses.length} 个进程</span>
           <span className="text-muted-foreground">
             合计 {model.checkedSummary.cpu.toFixed(1)}% CPU ·{" "}

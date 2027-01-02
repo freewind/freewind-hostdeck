@@ -321,8 +321,8 @@ export const GlobalFileSyncPage = () => {
 
       {spacesQuery.isPending ? (
         <div className="flex flex-col gap-3">
-          <Skeleton className="h-44 w-full rounded-xl" />
-          <Skeleton className="h-44 w-full rounded-xl" />
+          <Skeleton className="h-44 w-full rounded-lg" />
+          <Skeleton className="h-44 w-full rounded-lg" />
         </div>
       ) : spacesQuery.isError ? (
         <Alert variant="destructive">
@@ -420,7 +420,7 @@ export const GlobalFileSyncPage = () => {
 
                 <CardContent className="flex flex-col gap-4">
                   <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.4fr)] lg:items-start">
-                    <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-3">
+                    <div className="flex flex-col gap-2 rounded-lg border bg-subtle/30 p-3">
                       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                         <span>主电脑（源端）·</span>
                         <HostDisplay
@@ -451,7 +451,7 @@ export const GlobalFileSyncPage = () => {
                       <ArrowRight className="size-5" />
                     </div>
 
-                    <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-3">
+                    <div className="flex flex-col gap-2 rounded-lg border bg-subtle/30 p-3">
                       <div className="text-xs font-medium text-muted-foreground">
                         目标电脑与备份目录（{space.targets.length} 个）
                       </div>
@@ -526,7 +526,7 @@ export const GlobalFileSyncPage = () => {
                   </div>
 
                   {activeRun?.progress ? (
-                    <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3 text-xs">
+                    <div className="flex flex-col gap-2 rounded-lg border bg-subtle/40 p-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-medium">
                           {activeRun.progress.stage}

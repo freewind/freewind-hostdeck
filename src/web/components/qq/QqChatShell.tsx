@@ -128,7 +128,7 @@ export const QqChatShell = ({
 
   const chatBodyNode = chatHeader ? (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border bg-muted/20">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border bg-subtle/20">
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b bg-background/80 px-2.5 py-2">
           {chatHeader.onBack ? (
             <Button
@@ -188,7 +188,7 @@ export const QqChatShell = ({
       {composer}
     </div>
   ) : (
-    <div className="flex min-h-0 flex-1 items-center justify-center rounded-md border border-dashed bg-muted/15 p-4 text-center text-xs text-muted-foreground">
+    <div className="flex min-h-0 flex-1 items-center justify-center rounded-md border border-dashed bg-subtle/15 p-4 text-center text-xs text-muted-foreground">
       {emptyChatState ?? "请选择一个联系人或群开始对话"}
     </div>
   )
@@ -220,7 +220,7 @@ export const QqChatShell = ({
             {sidebar ? (
               <aside
                 className={cn(
-                  "flex min-h-0 w-full flex-col overflow-hidden rounded-md border bg-muted/15 md:w-72 md:shrink-0 lg:w-80",
+                  "flex min-h-0 w-full flex-col overflow-hidden rounded-md border bg-subtle/15 md:w-72 md:shrink-0 lg:w-80",
                   mobileShowChat ? "hidden md:flex" : "flex flex-1 md:flex-none"
                 )}
               >

@@ -852,7 +852,7 @@ export const LinuxQqPanel = ({
 
   const alertsNode =
     isSplit && isOfflineArchive && showOfflineArchive ? (
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-subtle/30 px-3 py-2 text-xs">
         <span className="text-muted-foreground">
           {!running
             ? "容器未运行，当前仅浏览历史记录"
@@ -989,7 +989,7 @@ export const LinuxQqPanel = ({
                   <button
                     key={candidate}
                     type="button"
-                    className="rounded border bg-muted/40 px-2 py-1 text-left text-xs hover:bg-accent"
+                    className="rounded border bg-subtle/40 px-2 py-1 text-left text-xs hover:bg-accent"
                     onClick={() => setDraft(candidate)}
                   >
                     {candidate}
@@ -1021,10 +1021,10 @@ export const LinuxQqPanel = ({
 
   const footerSlot =
     isSplit && !isOfflineArchive ? (
-      <div className="border-t bg-muted/30">
+      <div className="border-t bg-subtle/30">
         <button
           type="button"
-          className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] font-medium text-muted-foreground hover:bg-muted/50"
+          className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] font-medium text-muted-foreground hover:bg-subtle/50"
           onClick={() => setTraceOpen((prev) => !prev)}
         >
           <CheckCircle2 className="size-3.5 text-primary" />

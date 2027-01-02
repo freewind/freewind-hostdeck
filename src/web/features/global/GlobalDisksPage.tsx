@@ -340,7 +340,7 @@ export const GlobalDisksPage = ({
                 </TableHeader>
 
                 <TableBody>
-                  <tr className="border-b bg-muted/40">
+                  <tr className="border-b bg-subtle/40">
                     <td
                       colSpan={data.hosts.length + 1}
                       className="sticky left-0 z-10 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground"
@@ -419,7 +419,7 @@ export const GlobalDisksPage = ({
 
                   {computed.hasAnyDisk ? (
                     <>
-                      <tr className="border-b bg-muted/40">
+                      <tr className="border-b bg-subtle/40">
                         <td
                           colSpan={data.hosts.length + 1}
                           className="sticky left-0 z-10 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground"

@@ -262,7 +262,7 @@ export const LibraryTab = ({
         </Button>
       </div>
 
-      <div className="text-[length:var(--fw-font-xs)] text-muted-foreground tabular-nums">
+      <div className="text-[length:var(--fw-font-sm)] text-muted-foreground tabular-nums">
         共检索到 {total} 条记录（支持 SQLite FTS5 全文检索；索引与 .torrent
         原文件可在全局「数据同步」中多机同步）
       </div>
@@ -283,7 +283,7 @@ export const LibraryTab = ({
           </EmptyDescription>
         </Empty>
       ) : (
-        <div className="overflow-x-auto rounded-[var(--radius-lg)] border border-border bg-card">
+        <div className="overflow-x-auto rounded-[var(--radius-lg)] border border-border bg-surface">
           <Table>
             <TableHeader>
               <TableRow>
@@ -308,7 +308,7 @@ export const LibraryTab = ({
                       >
                         {item.title}
                       </button>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[length:var(--fw-font-xs)] text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[length:var(--fw-font-sm)] text-muted-foreground">
                         {item.author ? <span>{item.author}</span> : null}
                         {item.infoHash ? (
                           <span className="font-mono">
@@ -332,15 +332,15 @@ export const LibraryTab = ({
                   <TableCell>
                     <ResourceStatusBadge status={item.status} />
                   </TableCell>
-                  <TableCell className="truncate text-[length:var(--fw-font-xs)] text-muted-foreground">
+                  <TableCell className="truncate text-[length:var(--fw-font-sm)] text-muted-foreground">
                     {item.groupName ?? "未分组"}
                   </TableCell>
-                  <TableCell className="text-right text-[length:var(--fw-font-xs)] tabular-nums text-muted-foreground">
+                  <TableCell className="text-right text-[length:var(--fw-font-sm)] tabular-nums text-muted-foreground">
                     {item.sizeBytes !== null
                       ? formatBytes(item.sizeBytes)
                       : "—"}
                   </TableCell>
-                  <TableCell className="text-right text-[length:var(--fw-font-xs)] tabular-nums text-muted-foreground">
+                  <TableCell className="text-right text-[length:var(--fw-font-sm)] tabular-nums text-muted-foreground">
                     {formatDownloadDuration(item.durationSec)}
                   </TableCell>
                   <TableCell>
@@ -466,7 +466,7 @@ export const LibraryTab = ({
                 {selected.hasTorrentFile ? (
                   <a
                     href={getDownloadTorrentUrl(selected.id)}
-                    className="inline-flex h-[var(--fw-ctrl-h-sm)] items-center gap-1 rounded-[var(--radius-md)] border border-input bg-card px-[var(--fw-pad-x-sm)] text-[length:var(--fw-font-sm)] font-medium hover:bg-accent"
+                    className="inline-flex h-[var(--fw-ctrl-h-sm)] items-center gap-1 rounded-[var(--radius-md)] border border-border bg-surface px-[var(--fw-space-2)] text-[length:var(--fw-font-sm)] font-medium hover:bg-accent"
                   >
                     <FileArchive className="size-3.5" aria-hidden="true" />
                     导出 .torrent
@@ -477,7 +477,7 @@ export const LibraryTab = ({
                     href={selected.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-[var(--fw-ctrl-h-sm)] items-center gap-1 rounded-[var(--radius-md)] border border-input bg-card px-[var(--fw-pad-x-sm)] text-[length:var(--fw-font-sm)] font-medium hover:bg-accent"
+                    className="inline-flex h-[var(--fw-ctrl-h-sm)] items-center gap-1 rounded-[var(--radius-md)] border border-border bg-surface px-[var(--fw-space-2)] text-[length:var(--fw-font-sm)] font-medium hover:bg-accent"
                   >
                     <ExternalLink className="size-3.5" aria-hidden="true" />
                     打开源页面
@@ -552,7 +552,7 @@ export const LibraryTab = ({
                 />
               </Field>
 
-              <div className="rounded-[var(--radius-md)] border border-border bg-muted/30 p-3 text-[length:var(--fw-font-xs)]">
+              <div className="rounded-[var(--radius-md)] border border-border bg-subtle/30 p-3 text-[length:var(--fw-font-sm)]">
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                   <div>
                     <span className="text-muted-foreground">
@@ -611,10 +611,10 @@ export const LibraryTab = ({
                       <TableBody>
                         {selected.torrentFiles.map((file) => (
                           <TableRow key={`${file.path}:${file.size}`}>
-                            <TableCell className="break-all font-mono text-[length:var(--fw-font-xs)]">
+                            <TableCell className="break-all font-mono text-[length:var(--fw-font-sm)]">
                               {file.path}
                             </TableCell>
-                            <TableCell className="text-right text-[length:var(--fw-font-xs)] tabular-nums text-muted-foreground">
+                            <TableCell className="text-right text-[length:var(--fw-font-sm)] tabular-nums text-muted-foreground">
                               {formatBytes(file.size)}
                             </TableCell>
                           </TableRow>
@@ -630,7 +630,7 @@ export const LibraryTab = ({
                   <div className="text-[length:var(--fw-font-sm)] font-medium">
                     Trackers（{selected.trackers.length}）
                   </div>
-                  <div className="max-h-28 overflow-y-auto rounded-[var(--radius-md)] border border-border bg-muted/20 p-2 font-mono text-[11px] text-muted-foreground">
+                  <div className="max-h-28 overflow-y-auto rounded-[var(--radius-md)] border border-border bg-subtle/20 p-2 font-mono text-[11px] text-muted-foreground">
                     {selected.trackers.map((tr) => (
                       <div key={tr} className="break-all">
                         {tr}

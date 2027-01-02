@@ -225,7 +225,7 @@ export const AppsView = (props: AppsViewProps) => {
           return (
             <div
               key={app.name}
-              className="flex flex-col gap-2 rounded-lg border bg-card p-3"
+              className="flex flex-col gap-2 rounded-lg border bg-surface p-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <button
@@ -393,7 +393,7 @@ export const AppsView = (props: AppsViewProps) => {
           )
           return (
             <Fragment key={app.name}>
-              <TableRow className={expanded ? "bg-muted/40" : undefined}>
+              <TableRow className={expanded ? "bg-subtle/40" : undefined}>
                 <TableCell className="max-w-0">
                   <button
                     type="button"
@@ -466,7 +466,7 @@ export const AppsView = (props: AppsViewProps) => {
                       <TableRow
                         key={`${app.name}:${item.source}:${item.target}`}
                         className={
-                          isLast ? "bg-muted/20" : "border-b-0 bg-muted/20"
+                          isLast ? "bg-subtle/20" : "border-b-0 bg-subtle/20"
                         }
                       >
                         <TableCell className="max-w-0">
@@ -554,7 +554,7 @@ export const TargetsView = (props: TargetsViewProps) => {
           return (
             <div
               key={`${item.source}:${item.target}`}
-              className="flex flex-col gap-2 rounded-lg border bg-card p-3"
+              className="flex flex-col gap-2 rounded-lg border bg-surface p-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-1 items-center gap-1.5">

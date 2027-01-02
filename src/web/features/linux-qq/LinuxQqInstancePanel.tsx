@@ -339,7 +339,7 @@ export const LinuxQqInstancePanel = ({
                 刷新截图
               </Button>
             </div>
-            <div className="flex min-h-[260px] flex-1 items-center justify-center overflow-auto rounded-md border bg-muted/40 p-2">
+            <div className="flex min-h-[260px] flex-1 items-center justify-center overflow-auto rounded-md border bg-subtle/40 p-2">
               {running ? (
                 <button
                   type="button"
@@ -523,7 +523,7 @@ export const LinuxQqInstancePanel = ({
                 <button
                   key={candidate}
                   type="button"
-                  className="rounded border bg-muted/50 px-2.5 py-1.5 text-left text-xs hover:bg-accent"
+                  className="rounded border bg-subtle/50 px-2.5 py-1.5 text-left text-xs hover:bg-accent"
                   onClick={() => setDraft(candidate)}
                 >
                   {candidate}

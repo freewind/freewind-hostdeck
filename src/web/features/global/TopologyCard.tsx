@@ -315,7 +315,7 @@ const LanSubnetPanel = ({ lan }: { lan: WireguardTopologyLanSubnet }) => {
             {managed.map((dev) => (
               <div
                 key={dev.id}
-                className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2 rounded-md border bg-surface px-3 py-2 text-xs"
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <StatusDot
@@ -357,7 +357,7 @@ const LanSubnetPanel = ({ lan }: { lan: WireguardTopologyLanSubnet }) => {
             {unmanaged.map((dev) => (
               <div
                 key={dev.id}
-                className="flex items-center gap-1.5 rounded-md border bg-muted/30 px-2.5 py-1 text-xs"
+                className="flex items-center gap-1.5 rounded-md border bg-subtle/30 px-2.5 py-1 text-xs"
               >
                 <Laptop className="size-3 shrink-0 text-muted-foreground" />
                 <span className="font-mono font-medium">{dev.ip}</span>
@@ -518,7 +518,7 @@ export const TopologyCard = ({
               ) : null}
             </div>
 
-            <div className="overflow-x-auto rounded-lg border bg-muted/20 p-2">
+            <div className="overflow-x-auto rounded-lg border bg-subtle/20 p-2">
               <div
                 className="relative mx-auto"
                 style={{ width: layout.width, height: layout.height }}
@@ -632,10 +632,10 @@ export const TopologyCard = ({
                       }}
                       className={
                         isSelected
-                          ? "absolute flex cursor-pointer flex-col justify-center gap-1 rounded-lg border-2 border-primary bg-card px-3 text-left shadow-sm transition-opacity"
+                          ? "absolute flex cursor-pointer flex-col justify-center gap-1 rounded-lg border-2 border-primary bg-surface px-3 text-left shadow-sm transition-opacity"
                           : node.role === "lan_bus"
                             ? "absolute flex cursor-pointer flex-col justify-center gap-1 rounded-lg border border-primary/50 bg-primary/5 px-3 text-left transition-opacity hover:border-primary"
-                            : "absolute flex cursor-pointer flex-col justify-center gap-1 rounded-lg border bg-card px-3 text-left transition-opacity hover:border-primary/60"
+                            : "absolute flex cursor-pointer flex-col justify-center gap-1 rounded-lg border bg-surface px-3 text-left transition-opacity hover:border-primary/60"
                       }
                     >
                       <div className="flex min-w-0 items-center gap-1.5">

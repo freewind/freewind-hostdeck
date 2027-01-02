@@ -93,7 +93,7 @@ export const ProcessDetailSheet = (props: ProcessDetailSheetProps) => {
                   {PROCESS_STATE_LABEL[selected.state]}
                 </Badge>
               </div>
-              <code className="mt-1 block max-h-40 overflow-y-auto rounded-md bg-muted/60 px-2 py-1.5 text-[0.6875rem] break-all text-muted-foreground">
+              <code className="mt-1 block max-h-40 overflow-y-auto rounded-md bg-subtle/60 px-2 py-1.5 text-[0.6875rem] break-all text-muted-foreground">
                 {selected.command}
               </code>
             </DialogHeader>

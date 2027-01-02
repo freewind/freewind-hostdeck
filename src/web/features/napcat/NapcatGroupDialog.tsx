@@ -403,7 +403,7 @@ export const NapcatGroupDialog = ({
                         {infoQuery.data?.notices.slice(0, 10).map((notice) => (
                           <div
                             key={notice.noticeId}
-                            className="rounded-md border bg-muted/20 p-2 text-xs"
+                            className="rounded-md border bg-subtle/20 p-2 text-xs"
                           >
                             <p className="break-words whitespace-pre-wrap">
                               {notice.text || "[非文本公告]"}

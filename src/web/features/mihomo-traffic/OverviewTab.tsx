@@ -90,7 +90,7 @@ const RankingCard = ({
                 key={item.name}
                 type="button"
                 onClick={() => onSelect(item.name)}
-                className="block w-full rounded-md border px-2.5 py-2 text-left transition-colors hover:bg-muted/50"
+                className="block w-full rounded-md border px-2.5 py-2 text-left transition-colors hover:bg-subtle/50"
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="min-w-0 truncate font-mono font-medium">
@@ -101,7 +101,7 @@ const RankingCard = ({
                   </span>
                 </div>
                 <div className="mt-1.5 flex items-center gap-2">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-subtle">
                     <div
                       className="h-full rounded-full bg-primary"
                       style={{ width: `${Math.max(pct, 2)}%` }}

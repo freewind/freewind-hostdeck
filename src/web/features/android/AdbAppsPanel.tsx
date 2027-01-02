@@ -510,7 +510,7 @@ export const AdbAppsPanel = ({ serial, active }: AdbAppsPanelProps) => {
           className={`flex min-w-0 flex-col gap-2.5 rounded-lg border p-3 text-xs ${
             !batchRun.running && hasProblems
               ? "border-destructive/40 bg-destructive/5"
-              : "border-border bg-muted/20"
+              : "border-border bg-subtle/20"
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -561,7 +561,7 @@ export const AdbAppsPanel = ({ serial, active }: AdbAppsPanelProps) => {
             </div>
           </div>
 
-          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
             <div
               className={`h-full transition-all ${
                 hasProblems ? "bg-destructive" : "bg-primary"
@@ -642,7 +642,7 @@ export const AdbAppsPanel = ({ serial, active }: AdbAppsPanelProps) => {
         </section>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-subtle/20 px-3 py-2">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Checkbox
             id={selectAllId}
@@ -889,7 +889,7 @@ export const AdbAppsPanel = ({ serial, active }: AdbAppsPanelProps) => {
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <ul className="max-h-48 list-disc space-y-0.5 overflow-auto rounded border bg-muted/30 py-2 pr-3 pl-6 text-xs text-foreground">
+          <ul className="max-h-48 list-disc space-y-0.5 overflow-auto rounded border bg-subtle/30 py-2 pr-3 pl-6 text-xs text-foreground">
             {selectedList.map((pkg) => {
               const label = packageLabels[pkg]
               const hasLabel = Boolean(label && label !== pkg)

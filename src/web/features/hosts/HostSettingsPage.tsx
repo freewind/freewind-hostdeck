@@ -765,7 +765,7 @@ export const HostSettingsPage = ({
                         key={item.id}
                         className={
                           selectedRemote?.id === item.id
-                            ? "flex flex-col gap-3 bg-muted/40 p-3 sm:flex-row sm:items-center sm:justify-between"
+                            ? "flex flex-col gap-3 bg-subtle/40 p-3 sm:flex-row sm:items-center sm:justify-between"
                             : "flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
                         }
                       >

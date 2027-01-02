@@ -412,7 +412,7 @@ export const GlobalDataSyncPage = () => {
           </Alert>
         ) : null}
 
-        <div className="overflow-hidden rounded-lg border bg-card">
+        <div className="overflow-hidden rounded-lg border bg-surface">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -596,7 +596,7 @@ export const GlobalDataSyncPage = () => {
             </Table>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-subtle/20 px-3 py-2">
             <div className="text-xs text-muted-foreground">
               {!source ? (
                 <span>① 请先在表中点击「设为源主机」</span>
@@ -682,7 +682,7 @@ export const GlobalDataSyncPage = () => {
         </div>
 
         {lastResult ? (
-          <div className="overflow-hidden rounded-lg border bg-card">
+          <div className="overflow-hidden rounded-lg border bg-surface">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs">
               <span className="font-medium">
                 最近同步结果 · 源：{lastResult.sourceHostName}（

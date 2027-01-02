@@ -107,17 +107,17 @@ export const OverviewTab = ({
                     className="font-medium"
                   />
                   {engine.version ? (
-                    <span className="truncate font-mono text-[length:var(--fw-font-xs)] text-muted-foreground">
+                    <span className="truncate font-mono text-[length:var(--fw-font-sm)] text-muted-foreground">
                       {engine.version}
                     </span>
                   ) : null}
                 </div>
-                <p className="mt-1 text-[length:var(--fw-font-xs)] text-muted-foreground">
+                <p className="mt-1 text-[length:var(--fw-font-sm)] text-muted-foreground">
                   {engine.note}
                 </p>
               </div>
               {!engine.available && engine.installHint ? (
-                <code className="shrink-0 rounded-[var(--radius-sm)] bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+                <code className="shrink-0 rounded-[var(--radius-sm)] bg-subtle px-1.5 py-0.5 font-mono text-[11px] text-foreground">
                   {engine.installHint}
                 </code>
               ) : null}
@@ -190,7 +190,7 @@ export const OverviewTab = ({
                       {item.title}
                     </span>
                   </div>
-                  <div className="mt-1 flex items-center gap-2 text-[length:var(--fw-font-xs)] text-muted-foreground tabular-nums">
+                  <div className="mt-1 flex items-center gap-2 text-[length:var(--fw-font-sm)] text-muted-foreground tabular-nums">
                     <span>{formatBytes(item.sizeBytes ?? 0)}</span>
                     {item.groupName ? <span>· {item.groupName}</span> : null}
                     <span>· {formatTime(item.updatedAt)}</span>
@@ -245,7 +245,7 @@ export const OverviewTab = ({
                       {task.title}
                     </span>
                   </div>
-                  <span className="shrink-0 text-[length:var(--fw-font-xs)] text-muted-foreground">
+                  <span className="shrink-0 text-[length:var(--fw-font-sm)] text-muted-foreground">
                     {task.engine}
                   </span>
                 </div>
@@ -253,7 +253,7 @@ export const OverviewTab = ({
                   <Progress value={task.progress} trackClassName="h-1.5" />
                 ) : null}
                 {task.error ? (
-                  <p className="truncate text-[length:var(--fw-font-xs)] text-destructive">
+                  <p className="truncate text-[length:var(--fw-font-sm)] text-destructive">
                     {task.error}
                   </p>
                 ) : null}

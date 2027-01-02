@@ -62,7 +62,7 @@ const ReadButton = (props: {
 
 const ResultBlock = (props: { record: McpCallRecord | null }) =>
   props.record ? (
-    <div className="flex min-w-0 flex-col gap-2 rounded-lg border bg-muted/20 p-3">
+    <div className="flex min-w-0 flex-col gap-2 rounded-lg border bg-subtle/20 p-3">
       <span className="text-xs font-medium">读取结果</span>
       <ResultView record={props.record} />
     </div>

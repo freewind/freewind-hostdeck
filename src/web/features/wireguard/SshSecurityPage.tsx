@@ -232,14 +232,14 @@ export const SshSecurityPage = ({
                       临时恢复 root 登录：
                     </strong>
                     使用普通管理用户登录后执行{" "}
-                    <code className="rounded bg-muted px-1">sudo -i</code>{" "}
+                    <code className="rounded bg-subtle px-1">sudo -i</code>{" "}
                     即可获得 root shell；如需重新放开 root SSH，将{" "}
-                    <code className="rounded bg-muted px-1">
+                    <code className="rounded bg-subtle px-1">
                       /etc/ssh/sshd_config.d/99-hardening.conf
                     </code>{" "}
                     中的 <code>PermitRootLogin</code> 改回{" "}
                     <code>prohibit-password</code> 并执行{" "}
-                    <code className="rounded bg-muted px-1">
+                    <code className="rounded bg-subtle px-1">
                       sudo sshd -t && sudo systemctl reload ssh
                     </code>
                     。
@@ -314,7 +314,7 @@ export const SshSecurityPage = ({
                             {jail.bannedIps.map((ip) => (
                               <div
                                 key={ip}
-                                className="flex items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-xs"
+                                className="flex items-center gap-1.5 rounded-md border bg-subtle/40 px-2 py-1 text-xs"
                               >
                                 <span className="font-mono">{ip}</span>
                                 <AlertDialog>

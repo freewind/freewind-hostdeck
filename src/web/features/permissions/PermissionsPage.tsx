@@ -280,7 +280,7 @@ export const PermissionsPage = () => {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b bg-muted/20 px-4 py-2 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b bg-subtle/20 px-4 py-2 text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <PermissionCellIcon state="allowed" />
           已授权
@@ -357,8 +357,8 @@ export const PermissionsPage = () => {
             </TableHeader>
             <TableBody className="divide-y">
               {visibleRows.map((row) => (
-                <tr key={row.id} className="group hover:bg-muted/30">
-                  <td className="sticky left-0 z-10 min-w-48 max-w-64 bg-background px-3 py-1.5 shadow-[1px_0_0_0_var(--color-border)] group-hover:bg-muted/30 sm:min-w-64">
+                <tr key={row.id} className="group hover:bg-subtle/30">
+                  <td className="sticky left-0 z-10 min-w-48 max-w-64 bg-background px-3 py-1.5 shadow-[1px_0_0_0_var(--color-border)] group-hover:bg-subtle/30 sm:min-w-64">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -506,7 +506,7 @@ export const PermissionsPage = () => {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-4 py-1.5 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-subtle/20 px-4 py-1.5 text-xs text-muted-foreground">
         <div className="flex flex-wrap items-center gap-3">
           <span>已读取 {query.data?.tccRecordCount ?? 0} 条授权记录</span>
           {query.data && query.data.outdatedCount > 0 ? (

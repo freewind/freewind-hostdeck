@@ -135,7 +135,7 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
           "flex items-center gap-1 rounded-md",
           thread.id === props.activeThreadId
             ? "bg-sidebar-accent"
-            : "hover:bg-muted"
+            : "hover:bg-subtle"
         )}
       >
         <button

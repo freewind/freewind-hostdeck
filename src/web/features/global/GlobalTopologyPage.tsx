@@ -55,7 +55,7 @@ export const GlobalTopologyPage = () => {
             <p>
               同一 IPv4 虚拟子网内，按已配置对端（Peer）数量自动识别中心节点；
               当某个对端的{" "}
-              <code className="rounded bg-muted px-1">AllowedIPs</code>{" "}
+              <code className="rounded bg-subtle px-1">AllowedIPs</code>{" "}
               包含子网以外的网段时，自动标记为桥接网段。
             </p>
           </CardContent>

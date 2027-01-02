@@ -416,7 +416,7 @@ export const AvdTab = ({ onOpenAdb, onOpenScrcpy }: AvdTabProps) => {
           {logsQuery.isPending ? (
             <Skeleton className="h-64" />
           ) : (
-            <pre className="max-h-96 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap">
+            <pre className="max-h-96 overflow-auto rounded-md border bg-subtle/40 p-3 font-mono text-xs whitespace-pre-wrap">
               {logsQuery.data?.text ?? logsQuery.error?.message ?? "暂无日志"}
             </pre>
           )}

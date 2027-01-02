@@ -252,7 +252,7 @@ export const SourcesTab = ({ groups, onOpenGroupLibrary }: SourcesTabProps) => {
                   />
                 </div>
                 {g.url ? (
-                  <CardDescription className="flex items-center gap-1 truncate font-mono text-[length:var(--fw-font-xs)]">
+                  <CardDescription className="flex items-center gap-1 truncate font-mono text-[length:var(--fw-font-sm)]">
                     <a
                       href={g.url}
                       target="_blank"
@@ -275,7 +275,7 @@ export const SourcesTab = ({ groups, onOpenGroupLibrary }: SourcesTabProps) => {
                   </p>
                 ) : null}
 
-                <div className="flex flex-wrap items-center gap-2 text-[length:var(--fw-font-xs)] text-muted-foreground tabular-nums">
+                <div className="flex flex-wrap items-center gap-2 text-[length:var(--fw-font-sm)] text-muted-foreground tabular-nums">
                   <span>共 {g.itemCount} 条索引</span>
                   <span>· 本机已下 {g.downloadedCount} 条</span>
                   <span>· 子目录：{g.saveSubdir || "默认"}</span>
@@ -295,7 +295,7 @@ export const SourcesTab = ({ groups, onOpenGroupLibrary }: SourcesTabProps) => {
                 ) : null}
 
                 {g.syncError ? (
-                  <p className="rounded-[var(--radius-sm)] bg-destructive/10 px-2 py-1 text-[length:var(--fw-font-xs)] text-destructive">
+                  <p className="rounded-[var(--radius-sm)] bg-destructive/10 px-2 py-1 text-[length:var(--fw-font-sm)] text-destructive">
                     {g.syncError}
                   </p>
                 ) : null}

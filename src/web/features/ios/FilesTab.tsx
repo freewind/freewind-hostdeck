@@ -315,8 +315,8 @@ export const FilesTab = ({
                       key={entry.path}
                       className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-xs ${
                         selected
-                          ? "border-primary bg-muted/60"
-                          : "hover:bg-muted/40"
+                          ? "border-primary bg-subtle/60"
+                          : "hover:bg-subtle/40"
                       }`}
                     >
                       <button
@@ -593,7 +593,7 @@ export const FilesTab = ({
                   {plistQuery.data.truncated ? (
                     <Badge variant="outline">输出已截断至 512 KB</Badge>
                   ) : null}
-                  <pre className="max-h-[480px] overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all">
+                  <pre className="max-h-[480px] overflow-auto rounded-md bg-subtle p-3 font-mono text-xs whitespace-pre-wrap break-all">
                     {plistQuery.data.content}
                   </pre>
                 </div>

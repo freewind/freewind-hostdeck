@@ -764,7 +764,7 @@ export const RuleSetsPanel = (props: { clientKind?: FlClashClientKind }) => {
                     className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-left text-xs transition-colors ${
                       isActive
                         ? "border-primary bg-primary/5 font-medium"
-                        : "hover:bg-muted/50"
+                        : "hover:bg-subtle/50"
                     }`}
                   >
                     <span className="min-w-0 truncate">{set.name}</span>

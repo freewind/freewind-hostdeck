@@ -142,7 +142,7 @@ export const FingerprintTab = ({ serial, active }: FingerprintTabProps) => {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-subtle/20 p-3">
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <Badge variant="outline">
             采集于 {new Date(data.sampledAt).toLocaleTimeString()}

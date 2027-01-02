@@ -1461,7 +1461,7 @@ export const MediaLibraryPanel = ({
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-subtle">
                 <Music className="size-4 text-muted-foreground" />
               </div>
               <div className="min-w-0 flex-1">

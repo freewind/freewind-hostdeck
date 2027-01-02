@@ -13,7 +13,7 @@ export const bytesText = (bytes: number): string =>
     : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 
 export const GeoIntro = (props: { children: ReactNode }) => (
-  <div className="space-y-1 rounded-md border bg-muted/40 px-3 py-2 text-xs leading-5 text-muted-foreground">
+  <div className="space-y-1 rounded-md border bg-subtle/40 px-3 py-2 text-xs leading-5 text-muted-foreground">
     {props.children}
   </div>
 )

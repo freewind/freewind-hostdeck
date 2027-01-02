@@ -330,7 +330,7 @@ export const RouteTracePage = () => {
               <span>{overview.note}</span>
               {recommendedEngine && !recommendedEngine.available ? (
                 <div className="flex items-center gap-1.5 font-mono text-xs">
-                  <code className="rounded bg-muted px-1.5 py-0.5">
+                  <code className="rounded bg-subtle px-1.5 py-0.5">
                     {recommendedEngine.installHint}
                   </code>
                   <CopyButton value={recommendedEngine.installHint} />
@@ -402,7 +402,7 @@ export const RouteTracePage = () => {
                       {exitInfo.lineTag ? (
                         <button
                           type="button"
-                          className="rounded border px-1.5 py-0 text-[11px] hover:bg-muted"
+                          className="rounded border px-1.5 py-0 text-[11px] hover:bg-subtle"
                           onClick={() => {
                             if (exitInfo.lineTag) {
                               openGlossary(exitInfo.lineTag.glossaryId)
@@ -754,7 +754,7 @@ export const RouteTracePage = () => {
                   <button
                     key={item.id}
                     type="button"
-                    className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors hover:bg-muted/60"
+                    className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors hover:bg-subtle/60"
                     onClick={() => {
                       setActiveResult(item)
                       setReverseResult(null)

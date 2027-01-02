@@ -119,7 +119,7 @@ export const TargetsTab = ({
                   key={item.target}
                   type="button"
                   onClick={() => onSelectTarget(item.target)}
-                  className="block w-full rounded-lg border p-3 text-left transition-colors hover:bg-muted/50"
+                  className="block w-full rounded-lg border p-3 text-left transition-colors hover:bg-subtle/50"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span className="min-w-0 break-all font-mono text-xs font-medium">

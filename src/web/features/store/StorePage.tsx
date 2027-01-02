@@ -292,7 +292,7 @@ export const StorePage = () => {
                 <Card key={app.id}>
                   <CardContent className="flex flex-col gap-3 p-4">
                     <div className="flex items-start gap-3">
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-muted/40">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-subtle/40">
                         {renderKindIcon(app.kind)}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -343,7 +343,7 @@ export const StorePage = () => {
                     ) : null}
 
                     {latest?.notes ? (
-                      <p className="rounded bg-muted/50 px-2.5 py-1.5 text-xs">
+                      <p className="rounded bg-subtle/50 px-2.5 py-1.5 text-xs">
                         {latest.notes}
                       </p>
                     ) : null}

@@ -1332,7 +1332,7 @@ export const FilesPage = ({
   const resultMeta = hasActiveSearch ? searchQuery.data : smartQuery.data
 
   return (
-    <div className="flex h-[calc(100dvh-5rem)] min-h-[540px] flex-col overflow-hidden rounded-xl border bg-background shadow-xs">
+    <div className="flex h-[calc(100dvh-5rem)] min-h-[540px] flex-col overflow-hidden rounded-lg border bg-background shadow-sm">
       {/* 隐藏文件上传控件 */}
       <input
         ref={uploadInputRef}
@@ -1515,7 +1515,7 @@ export const FilesPage = ({
       >
         <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
           {isDesktop && sidebarOpen ? (
-            <aside className="min-h-0 w-52 shrink-0 overflow-hidden border-r bg-muted/15">
+            <aside className="min-h-0 w-52 shrink-0 overflow-hidden border-r bg-subtle/15">
               {sidebarNode}
             </aside>
           ) : null}
@@ -1658,7 +1658,7 @@ export const FilesPage = ({
                   <button
                     type="button"
                     onClick={handleGoParent}
-                    className="grid w-full shrink-0 cursor-pointer grid-cols-[minmax(180px,1fr)_130px_110px_88px_32px] items-center gap-2 border-b border-border/40 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                    className="grid w-full shrink-0 cursor-pointer grid-cols-[minmax(180px,1fr)_130px_110px_88px_32px] items-center gap-2 border-b border-border/40 px-3 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-subtle/50 hover:text-foreground"
                     title="返回上一级目录"
                   >
                     <div className="flex min-w-0 items-center gap-2">
@@ -1736,7 +1736,7 @@ export const FilesPage = ({
           showInspector &&
           currentHostExtraPanes.length === 0 &&
           !isDisksView ? (
-            <aside className="min-h-0 w-72 shrink-0 overflow-hidden border-l bg-muted/10">
+            <aside className="min-h-0 w-72 shrink-0 overflow-hidden border-l bg-subtle/10">
               {inspectorNode}
             </aside>
           ) : null}
@@ -1770,7 +1770,7 @@ export const FilesPage = ({
 
       {/* 底部路径栏 */}
       {showPathBar && breadcrumbs.length > 0 ? (
-        <div className="flex items-center gap-0.5 overflow-x-auto border-t bg-muted/20 px-3 py-1 text-[11px] select-none">
+        <div className="flex items-center gap-0.5 overflow-x-auto border-t bg-subtle/20 px-3 py-1 text-[11px] select-none">
           {breadcrumbs.map((seg, idx) => (
             <div key={seg.path} className="flex shrink-0 items-center gap-0.5">
               {idx > 0 ? (
@@ -1780,7 +1780,7 @@ export const FilesPage = ({
                 type="button"
                 onClick={() => navigate({ type: "directory", path: seg.path })}
                 className={cn(
-                  "flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 transition hover:bg-muted",
+                  "flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 transition hover:bg-subtle",
                   idx === breadcrumbs.length - 1
                     ? "font-medium text-foreground"
                     : "text-muted-foreground"
@@ -1800,7 +1800,7 @@ export const FilesPage = ({
 
       {/* 底部状态栏（磁盘视图不展示文件统计） */}
       {isDisksView ? null : (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/30 px-3 py-1 text-[11px] text-muted-foreground select-none">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-subtle/30 px-3 py-1 text-[11px] text-muted-foreground select-none">
           <div className="flex flex-wrap items-center gap-2">
             <span>
               {visibleStats.dirCount > 0 && visibleStats.fileCount > 0
@@ -1830,7 +1830,7 @@ export const FilesPage = ({
                 type="button"
                 onClick={() => navigate({ type: "disks" })}
                 title="查看磁盘与卷"
-                className="flex cursor-pointer items-center gap-1 rounded border bg-background/70 px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="flex cursor-pointer items-center gap-1 rounded border bg-background/70 px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground"
               >
                 <HardDrive className="size-3" />
                 <span>

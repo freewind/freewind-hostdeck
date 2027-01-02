@@ -479,7 +479,7 @@ export const BuiltinSchedulesTab = () => {
                     />
                   </div>
 
-                  <div className="truncate rounded bg-muted/50 px-2 py-1 font-mono text-[11px] text-muted-foreground">
+                  <div className="truncate rounded bg-subtle/50 px-2 py-1 font-mono text-[11px] text-muted-foreground">
                     {job.command}
                   </div>
 
@@ -556,7 +556,7 @@ export const BuiltinSchedulesTab = () => {
                   return (
                     <TableRow
                       key={run.id}
-                      className="cursor-pointer hover:bg-muted/50"
+                      className="cursor-pointer hover:bg-subtle/50"
                       onClick={() => setDetailRunId(run.id)}
                     >
                       <TableCell className="font-medium">
@@ -658,7 +658,7 @@ export const BuiltinSchedulesTab = () => {
                     key={run.id}
                     type="button"
                     onClick={() => setDetailRunId(run.id)}
-                    className="flex w-full items-center justify-between gap-2 rounded-lg border p-3 text-left transition-colors hover:bg-muted/50"
+                    className="flex w-full items-center justify-between gap-2 rounded-lg border p-3 text-left transition-colors hover:bg-subtle/50"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-2">

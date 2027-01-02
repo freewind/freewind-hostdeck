@@ -806,7 +806,7 @@ export const FsIndexPage = () => {
                         ) : null}
                         <button
                           type="button"
-                          className="rounded px-1.5 py-0.5 font-mono hover:bg-muted"
+                          className="rounded px-1.5 py-0.5 font-mono hover:bg-subtle"
                           onClick={() => navigateTo(crumb.path)}
                         >
                           {crumb.label}

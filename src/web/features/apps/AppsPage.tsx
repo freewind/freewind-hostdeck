@@ -195,7 +195,7 @@ export const AppsPage = () => {
                       className="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:justify-between"
                     >
                       <div className="flex min-w-0 items-start gap-3">
-                        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
+                        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-subtle">
                           {entry.kind === "macos-app" ? (
                             <AppWindow className="size-4" />
                           ) : (

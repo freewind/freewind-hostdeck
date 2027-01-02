@@ -221,7 +221,7 @@ export const AddResourceDialog = ({
                 </FieldDescription>
               </Field>
               {files.length > 0 ? (
-                <div className="rounded-[var(--radius-md)] border border-border bg-muted/40 p-2 text-[length:var(--fw-font-sm)] text-muted-foreground">
+                <div className="rounded-[var(--radius-md)] border border-border bg-subtle/40 p-2 text-[length:var(--fw-font-sm)] text-muted-foreground">
                   已选 {files.length} 个文件：
                   {files.map((f) => f.name).join("、")}
                 </div>

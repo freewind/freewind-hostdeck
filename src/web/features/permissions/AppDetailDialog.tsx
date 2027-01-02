@@ -98,7 +98,7 @@ export const AppDetailDialog = ({
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="space-y-2 rounded-md border bg-muted/20 p-3 text-xs">
+          <div className="space-y-2 rounded-md border bg-subtle/20 p-3 text-xs">
             <div>
               <div className="mb-1 text-muted-foreground">路径</div>
               <p className="font-mono break-all select-all">

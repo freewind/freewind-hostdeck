@@ -120,7 +120,7 @@ export const NapcatFriendPopover = ({
               </div>
             </div>
             {profileQuery.data.personalNote ? (
-              <p className="rounded-md bg-muted/40 px-2 py-1.5 break-words text-muted-foreground">
+              <p className="rounded-md bg-subtle/40 px-2 py-1.5 break-words text-muted-foreground">
                 {profileQuery.data.personalNote}
               </p>
             ) : null}

@@ -52,7 +52,7 @@ const QUALITY_BADGE: Record<
   },
   neutral: {
     label: "概念 / 内网",
-    className: "border-border bg-muted text-muted-foreground",
+    className: "border-border bg-subtle text-muted-foreground",
   },
 }
 
@@ -158,7 +158,7 @@ export const GlossarySheet = ({
                   <button
                     key={entry.id}
                     type="button"
-                    className="w-full rounded-md border p-3 text-left transition-colors hover:bg-muted/60"
+                    className="w-full rounded-md border p-3 text-left transition-colors hover:bg-subtle/60"
                     onClick={() => onSelectId(entry.id)}
                   >
                     <div className="flex flex-wrap items-center gap-1.5">

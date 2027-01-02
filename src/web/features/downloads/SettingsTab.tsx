@@ -189,12 +189,12 @@ export const SettingsTab = ({ engines }: { engines: DownloadEngineInfo[] }) => {
                     {engine.path}
                   </code>
                 ) : engine.installHint ? (
-                  <code className="rounded-[var(--radius-sm)] bg-muted px-1.5 py-0.5 font-mono text-[11px]">
+                  <code className="rounded-[var(--radius-sm)] bg-subtle px-1.5 py-0.5 font-mono text-[11px]">
                     {engine.installHint}
                   </code>
                 ) : null}
               </div>
-              <p className="text-[length:var(--fw-font-xs)] text-muted-foreground">
+              <p className="text-[length:var(--fw-font-sm)] text-muted-foreground">
                 {engine.note}
               </p>
             </div>

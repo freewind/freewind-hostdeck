@@ -320,12 +320,12 @@ export const Hysteria2Page = () => {
                 <p>
                   <strong className="text-foreground">与 Xray 共存：</strong>{" "}
                   Xray 占用{" "}
-                  <code className="rounded bg-muted px-1">443/tcp</code>
+                  <code className="rounded bg-subtle px-1">443/tcp</code>
                   ，Hysteria2 占用{" "}
-                  <code className="rounded bg-muted px-1">443/udp</code>
+                  <code className="rounded bg-subtle px-1">443/udp</code>
                   ，客户端可配置{" "}
-                  <code className="rounded bg-muted px-1">url-test</code> 或{" "}
-                  <code className="rounded bg-muted px-1">fallback</code>{" "}
+                  <code className="rounded bg-subtle px-1">url-test</code> 或{" "}
+                  <code className="rounded bg-subtle px-1">fallback</code>{" "}
                   互为备胎。
                 </p>
               </CardContent>

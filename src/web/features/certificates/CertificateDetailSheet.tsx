@@ -263,13 +263,13 @@ const CertificateDetailBody = ({
             <section className="flex flex-col gap-2 rounded-lg border p-3">
               <h3 className="text-xs font-medium">信任状态与调整</h3>
               <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                <div className="rounded-md bg-muted/40 p-2">
+                <div className="rounded-md bg-subtle/40 p-2">
                   <div className="text-muted-foreground">用户信任域</div>
                   <div className="mt-0.5 font-medium">
                     {describeTrustDomain(cert.userTrust, cert.keychain)}
                   </div>
                 </div>
-                <div className="rounded-md bg-muted/40 p-2">
+                <div className="rounded-md bg-subtle/40 p-2">
                   <div className="text-muted-foreground">系统全局信任域</div>
                   <div className="mt-0.5 font-medium">
                     {describeTrustDomain(cert.adminTrust, cert.keychain)}

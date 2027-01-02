@@ -536,7 +536,7 @@ export const MediaDuplicatesPanel = () => {
 
         {/* 进度条 */}
         {status?.running ? (
-          <div className="space-y-1.5 rounded-md border bg-muted/30 p-2.5">
+          <div className="space-y-1.5 rounded-md border bg-subtle/30 p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-medium">{status.stageLabel}</span>
               <span className="tabular-nums text-muted-foreground">
@@ -678,7 +678,7 @@ export const MediaDuplicatesPanel = () => {
               return (
                 <section
                   key={group.id}
-                  className="rounded-lg border bg-card p-3 shadow-xs"
+                  className="rounded-lg border bg-surface p-3 shadow-sm"
                 >
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -739,7 +739,7 @@ export const MediaDuplicatesPanel = () => {
                           <button
                             type="button"
                             onClick={() => setPreviewItem(item)}
-                            className="relative aspect-video w-full overflow-hidden bg-muted text-left"
+                            className="relative aspect-video w-full overflow-hidden bg-subtle text-left"
                             aria-label={`预览 ${item.name}`}
                           >
                             <MediaThumbImage

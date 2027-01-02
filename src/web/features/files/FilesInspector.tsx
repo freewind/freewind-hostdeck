@@ -88,7 +88,7 @@ export const FilesInspector = ({
     <ScrollArea className="h-full">
       <div className="flex flex-col gap-3 p-3 text-xs">
         {/* 预览区 */}
-        <div className="flex min-h-36 flex-col items-center justify-center overflow-hidden rounded-lg border bg-muted/30 p-2">
+        <div className="flex min-h-36 flex-col items-center justify-center overflow-hidden rounded-lg border bg-subtle/30 p-2">
           {previewKind === "image" ? (
             <img
               src={previewFileUrl(item.path)}
@@ -278,7 +278,7 @@ export const FilesInspector = ({
             mono
             className="pt-1"
           >
-            <span className="block break-all rounded bg-muted/50 px-2 py-1 text-[10px] text-muted-foreground">
+            <span className="block break-all rounded bg-subtle/50 px-2 py-1 text-[10px] text-muted-foreground">
               {item.path}
             </span>
           </DetailItem>
@@ -307,7 +307,7 @@ export const FilesInspector = ({
                           ? onOpen(child)
                           : onQuickLook(child)
                       }
-                      className="block w-full cursor-pointer rounded p-1 text-left hover:bg-muted/70"
+                      className="block w-full cursor-pointer rounded p-1 text-left hover:bg-subtle/70"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex min-w-0 items-center gap-1.5">
@@ -318,7 +318,7 @@ export const FilesInspector = ({
                           {formatBytes(child.size)}
                         </span>
                       </div>
-                      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted">
+                      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-subtle">
                         <div
                           className="h-full rounded-full bg-sky-500/70"
                           style={{ width: `${pct}%` }}

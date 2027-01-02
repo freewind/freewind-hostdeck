@@ -221,7 +221,7 @@ export const QuickLookDialog = ({
         </div>
 
         {/* 预览主体 */}
-        <div className="min-h-[320px] flex-1 overflow-auto rounded-lg border bg-muted/25 p-3">
+        <div className="min-h-[320px] flex-1 overflow-auto rounded-lg border bg-subtle/25 p-3">
           {previewKind === "image" ? (
             <div className="flex h-full min-h-[320px] items-center justify-center">
               <img
@@ -323,7 +323,7 @@ export const QuickLookDialog = ({
                             {formatBytes(child.size)}
                           </span>
                         </div>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-subtle">
                           <div
                             className="h-full rounded-full bg-sky-500"
                             style={{ width: `${pct}%` }}

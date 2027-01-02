@@ -100,7 +100,7 @@ export const TopicList = (props: TopicListProps) => {
                     "flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm",
                     topic.id === props.activeTopicId
                       ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                      : "hover:bg-muted"
+                      : "hover:bg-subtle"
                   )}
                 >
                   <span className="min-w-0 flex-1 truncate">{topic.title}</span>

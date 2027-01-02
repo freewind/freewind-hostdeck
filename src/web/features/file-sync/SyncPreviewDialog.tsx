@@ -169,7 +169,7 @@ export const SyncPreviewDialog = ({
                   ) : null}
 
                   {target.samples.length > 0 ? (
-                    <div className="flex flex-col gap-1 rounded-md bg-muted/40 p-2 font-mono text-xs">
+                    <div className="flex flex-col gap-1 rounded-md bg-subtle/40 p-2 font-mono text-xs">
                       {target.samples.map((sample) => {
                         const meta = SAMPLE_BADGE[sample.action]
                         return (

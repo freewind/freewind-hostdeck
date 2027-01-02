@@ -155,7 +155,7 @@ const HostMobileCard = ({
     : null
 
   return (
-    <div className="space-y-3 rounded-lg border bg-card p-3">
+    <div className="space-y-3 rounded-lg border bg-surface p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-2">
@@ -200,14 +200,14 @@ const HostMobileCard = ({
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded bg-muted/40 p-2">
+            <div className="rounded bg-subtle/40 p-2">
               <div className="text-muted-foreground">CPU 负载</div>
               <div className="font-mono font-medium">
                 {host.cpuLoad1 !== null ? host.cpuLoad1.toFixed(2) : "—"}
                 {host.cpuCoreCount ? ` / ${host.cpuCoreCount} 核` : ""}
               </div>
             </div>
-            <div className="rounded bg-muted/40 p-2">
+            <div className="rounded bg-subtle/40 p-2">
               <div className="text-muted-foreground">内存使用</div>
               <div className="font-mono font-medium">
                 {host.memoryUsedPercent !== null
@@ -218,7 +218,7 @@ const HostMobileCard = ({
                   : ""}
               </div>
             </div>
-            <div className="col-span-2 rounded bg-muted/40 p-2">
+            <div className="col-span-2 rounded bg-subtle/40 p-2">
               <div className="mb-1 flex items-center justify-between text-muted-foreground">
                 <span>
                   最紧张磁盘{tightestDisk ? `（${tightestDisk.mount}）` : ""}
@@ -351,7 +351,7 @@ export const GlobalOverviewPage = ({
                 onClick={() => onSelectGlobalPage("disks")}
               >
                 <StatCard
-                  className="h-full transition-colors hover:bg-muted/30"
+                  className="h-full transition-colors hover:bg-subtle/30"
                   icon={<HardDrive aria-hidden="true" />}
                   title="总磁盘使用量"
                   action={
@@ -375,7 +375,7 @@ export const GlobalOverviewPage = ({
                 onClick={() => onSelectGlobalPage("alerts")}
               >
                 <StatCard
-                  className="h-full transition-colors hover:bg-muted/30"
+                  className="h-full transition-colors hover:bg-subtle/30"
                   icon={<ShieldAlert aria-hidden="true" />}
                   title="待关注告警"
                   action={
@@ -397,7 +397,7 @@ export const GlobalOverviewPage = ({
                 onClick={() => onSelectGlobalPage("alerts")}
               >
                 <StatCard
-                  className="h-full transition-colors hover:bg-muted/30"
+                  className="h-full transition-colors hover:bg-subtle/30"
                   icon={<Ban aria-hidden="true" />}
                   title="fail2ban 当前封禁"
                   action={
@@ -425,7 +425,7 @@ export const GlobalOverviewPage = ({
                 }
               >
                 <StatCard
-                  className="h-full transition-colors hover:bg-muted/30"
+                  className="h-full transition-colors hover:bg-subtle/30"
                   icon={<CalendarClock aria-hidden="true" />}
                   title="主机到期"
                   action={

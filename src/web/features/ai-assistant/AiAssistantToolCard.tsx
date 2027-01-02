@@ -65,7 +65,7 @@ export const AiAssistantToolCard = (props: CustomToolRendererProps) => {
         : "执行中"
 
   return (
-    <div className="rounded-md border bg-muted/30 p-2 text-xs">
+    <div className="rounded-md border bg-subtle/30 p-2 text-xs">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Link2
           className="size-3.5 shrink-0 text-muted-foreground"

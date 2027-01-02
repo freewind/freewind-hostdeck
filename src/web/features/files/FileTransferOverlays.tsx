@@ -91,7 +91,7 @@ export const DropActionMenu = ({
       role="menu"
       aria-label="拖放操作菜单"
       style={{ left: Math.max(8, left), top: Math.max(8, top) }}
-      className="fixed z-50 w-60 rounded-lg border bg-popover p-1.5 text-popover-foreground shadow-lg"
+      className="fixed z-50 w-60 rounded-lg border bg-surface p-1.5 text-foreground shadow-lg"
     >
       <div className="border-b px-2 py-1.5 text-[11px] text-muted-foreground">
         <div className="flex items-center gap-1 font-medium text-foreground">
@@ -113,7 +113,7 @@ export const DropActionMenu = ({
           type="button"
           role="menuitem"
           onClick={() => onSelect("copy")}
-          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground"
+          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-foreground"
         >
           <Copy className="size-3.5 text-muted-foreground" />
           <span>复制到这里</span>
@@ -122,7 +122,7 @@ export const DropActionMenu = ({
           type="button"
           role="menuitem"
           onClick={() => onSelect("move")}
-          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground"
+          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent hover:text-foreground"
         >
           <FolderInput className="size-3.5 text-muted-foreground" />
           <span>移动到这里</span>
@@ -131,7 +131,7 @@ export const DropActionMenu = ({
           type="button"
           role="menuitem"
           onClick={onClose}
-          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <X className="size-3.5" />
           <span>取消</span>
@@ -185,7 +185,7 @@ export const FileConflictDialog = ({
         </AlertDialogHeader>
 
         {state ? (
-          <div className="max-h-40 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs">
+          <div className="max-h-40 overflow-auto rounded-md border bg-subtle/40 p-2 font-mono text-xs">
             {state.conflictNames.map((name) => (
               <div key={name} className="truncate py-0.5">
                 {name}

@@ -143,7 +143,7 @@ const BackupRow = (props: {
       <TableCell className="align-top whitespace-nowrap text-xs">
         {formatScale(backup)}
       </TableCell>
-      <TableCell className="sticky right-0 z-10 bg-background align-top group-hover:bg-muted/50">
+      <TableCell className="sticky right-0 z-10 bg-background align-top group-hover:bg-subtle/50">
         <div className="flex min-w-max flex-col items-start gap-2">
           {downloading ? (
             <div className="flex flex-col items-start gap-1">

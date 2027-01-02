@@ -41,7 +41,7 @@ const SEGMENT_STYLE: Record<RouteTraceSegmentKind, string> = {
   target:
     "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
   unknown:
-    "border-dashed border-muted-foreground/40 bg-muted/50 text-muted-foreground",
+    "border-dashed border-muted-foreground/40 bg-subtle/50 text-muted-foreground",
 }
 
 const TAG_CLASS: Record<RouteTraceQuality, string> = {
@@ -51,7 +51,7 @@ const TAG_CLASS: Record<RouteTraceQuality, string> = {
     "border-sky-500/40 bg-sky-500/10 text-sky-700 hover:bg-sky-500/20 dark:text-sky-300",
   standard:
     "border-amber-500/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300",
-  neutral: "border-border bg-muted/70 text-foreground hover:bg-muted",
+  neutral: "border-border bg-subtle/70 text-foreground hover:bg-subtle",
 }
 
 const SCOPE_LABELS = {
@@ -319,7 +319,7 @@ export const RouteTraceResultCard = ({
                             {hop.branches.length > 1 ? (
                               <button
                                 type="button"
-                                className="inline-flex items-center rounded border border-border bg-muted px-1.5 py-0 text-[11px] text-muted-foreground hover:text-foreground"
+                                className="inline-flex items-center rounded border border-border bg-subtle px-1.5 py-0 text-[11px] text-muted-foreground hover:text-foreground"
                                 onClick={() => onOpenGlossary("ecmp")}
                               >
                                 多路径 (ECMP)
@@ -350,7 +350,7 @@ export const RouteTraceResultCard = ({
                           hop.likelyRateLimited ? (
                             <button
                               type="button"
-                              className="inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                              className="inline-flex items-center rounded border border-border bg-subtle px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
                               onClick={() => onOpenGlossary("icmp-ratelimit")}
                             >
                               疑似限速（假丢包）
@@ -399,7 +399,7 @@ export const RouteTraceResultCard = ({
                         {hop.avgMs !== null ? (
                           <div className="space-y-1">
                             <div className="flex items-center gap-2">
-                              <div className="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-muted">
+                              <div className="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-subtle">
                                 <div
                                   className={`h-full rounded-full ${
                                     hop.avgMs < 50

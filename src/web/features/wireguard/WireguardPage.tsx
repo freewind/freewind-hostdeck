@@ -413,7 +413,7 @@ export const WireguardPage = () => {
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm text-muted-foreground">
                   <p>
-                    <code className="rounded bg-muted px-1">AllowedIPs</code>{" "}
+                    <code className="rounded bg-subtle px-1">AllowedIPs</code>{" "}
                     决定哪些网段的数据会走对应
                     Peer，既用于路由也用于源地址校验。
                   </p>
@@ -436,7 +436,7 @@ export const WireguardPage = () => {
                   </p>
                   <p>
                     位于 NAT 后的客户端建议开启{" "}
-                    <code className="rounded bg-muted px-1">
+                    <code className="rounded bg-subtle px-1">
                       PersistentKeepalive = 25
                     </code>{" "}
                     以维持连接；连接与隧道网段重叠的本地 Wi-Fi

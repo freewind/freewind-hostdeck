@@ -434,7 +434,7 @@ export const AppsTab = ({ device, onOpenFilesPath }: AppsTabProps) => {
                     {aptSearchQuery.data.items.map((item) => (
                       <div
                         key={item.name}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded px-2 py-1 text-xs hover:bg-muted/60"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded px-2 py-1 text-xs hover:bg-subtle/60"
                       >
                         <div className="min-w-0">
                           <span className="font-mono font-medium">
@@ -493,7 +493,7 @@ export const AppsTab = ({ device, onOpenFilesPath }: AppsTabProps) => {
                     </Badge>
                     <span>{lastExec.durationMs}ms</span>
                   </div>
-                  <pre className="max-h-56 overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all">
+                  <pre className="max-h-56 overflow-auto rounded-md bg-subtle p-3 font-mono text-xs whitespace-pre-wrap break-all">
                     {[lastExec.stdout, lastExec.stderr]
                       .filter(Boolean)
                       .join("\n") || "（无输出）"}

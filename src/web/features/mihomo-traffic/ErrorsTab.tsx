@@ -106,7 +106,7 @@ const ErrorRankingCard = ({
               <button
                 key={item.name}
                 type="button"
-                className="w-full space-y-1 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
+                className="w-full space-y-1 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-subtle/60"
                 onClick={() => onSelect(item.name)}
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
@@ -115,7 +115,7 @@ const ErrorRankingCard = ({
                     {item.errorCount} 次
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle">
                   <div
                     className="h-full rounded-full bg-destructive/75"
                     style={{ width: `${pct}%` }}

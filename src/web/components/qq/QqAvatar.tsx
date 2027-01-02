@@ -55,7 +55,7 @@ export const QqAvatar = ({
     <Avatar.Root
       key={url ?? "fallback"}
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted font-medium text-muted-foreground select-none",
+        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border bg-subtle font-medium text-muted-foreground select-none",
         AVATAR_SIZE_CLASS[size],
         className
       )}

@@ -273,7 +273,7 @@ export const JobFormDialog = ({
             )}
 
             {preview.valid ? (
-              <div className="space-y-1.5 rounded-md bg-muted/60 p-2.5 text-xs">
+              <div className="space-y-1.5 rounded-md bg-subtle/60 p-2.5 text-xs">
                 <div className="flex items-center gap-1.5 font-medium text-foreground">
                   <CalendarClock className="size-3.5" aria-hidden="true" />
                   <span>{preview.label}</span>

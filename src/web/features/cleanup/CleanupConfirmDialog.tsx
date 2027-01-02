@@ -103,7 +103,7 @@ export const CleanupConfirmDialog = ({
           </div>
         ) : null}
 
-        <div className="max-h-48 overflow-y-auto rounded-md border bg-muted/40 p-2.5 font-mono text-xs">
+        <div className="max-h-48 overflow-y-auto rounded-md border bg-subtle/40 p-2.5 font-mono text-xs">
           <div className="flex flex-col gap-1">
             {previewItems.map((item) => (
               <div

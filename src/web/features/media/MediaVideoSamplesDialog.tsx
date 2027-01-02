@@ -77,7 +77,7 @@ export const MediaVideoSamplesDialog = ({
         </DialogHeader>
 
         <div className="space-y-3">
-          <div className="space-y-1 rounded-md border bg-muted/40 p-2.5 text-xs">
+          <div className="space-y-1 rounded-md border bg-subtle/40 p-2.5 text-xs">
             <div className="font-medium break-all">{title}</div>
             <div className="font-mono text-[11px] text-muted-foreground break-all">
               {dirPath || "全部已配置媒体库目录"}

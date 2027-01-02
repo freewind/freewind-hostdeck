@@ -581,7 +581,7 @@ export const NapcatInstanceColumn = ({
       onAtUserIdsChange={setAtUserIds}
     />
   ) : (
-    <div className="flex min-h-0 flex-1 items-center justify-center rounded-md border border-dashed bg-muted/15 p-4">
+    <div className="flex min-h-0 flex-1 items-center justify-center rounded-md border border-dashed bg-subtle/15 p-4">
       <Empty>
         <EmptyHeader>
           <EmptyTitle>选择一个好友或群聊</EmptyTitle>
@@ -958,7 +958,7 @@ export const NapcatInstanceColumn = ({
                         }
                         className={`flex min-w-0 items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors ${
                           active
-                            ? "bg-selected text-selected-foreground"
+                            ? "bg-selected text-foreground"
                             : "hover:bg-accent"
                         }`}
                       >

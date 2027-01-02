@@ -247,7 +247,7 @@ export const MediaSamplePreviewDialog = ({
                       setZoomedKey(null)
                       onChange({ ...state, index: i })
                     }}
-                    className={`h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded border bg-muted/30 transition ${
+                    className={`h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded border bg-subtle/30 transition ${
                       i === index
                         ? "ring-2 ring-primary ring-offset-1"
                         : "opacity-70 hover:opacity-100"

@@ -294,7 +294,7 @@ export const FinderSidebar = ({
                 "relative m-0 flex min-w-0 flex-1 rounded-md border-0 p-0 text-xs transition-colors",
                 active
                   ? "bg-primary/12 font-medium text-primary"
-                  : "text-foreground/85 hover:bg-muted/70",
+                  : "text-foreground/85 hover:bg-subtle/70",
                 mountPoint !== null &&
                   dropTarget === mountPoint &&
                   "bg-primary/15 ring-2 ring-primary"
@@ -360,7 +360,7 @@ export const FinderSidebar = ({
                 </div>
                 {mountPoint ? (
                   <div className="flex w-full flex-col gap-0.5">
-                    <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-subtle">
                       <div
                         className={cn(
                           "h-full rounded-full",
@@ -393,7 +393,7 @@ export const FinderSidebar = ({
                       aria-label={`挂载 ${volume.name}`}
                       title={`挂载 ${volume.name}`}
                       disabled={diskAction.isPending}
-                      className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
+                      className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground disabled:cursor-default disabled:opacity-50"
                       onClick={() =>
                         setPendingDisk({ action: "mount", volume })
                       }
@@ -412,7 +412,7 @@ export const FinderSidebar = ({
                       aria-label={`卸载 ${volume.name}`}
                       title={`卸载 ${volume.name}`}
                       disabled={diskAction.isPending}
-                      className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
+                      className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground disabled:cursor-default disabled:opacity-50"
                       onClick={() =>
                         setPendingDisk({ action: "unmount", volume })
                       }
@@ -430,7 +430,7 @@ export const FinderSidebar = ({
                       aria-label={`推出 ${volume.name}`}
                       title={`推出 ${volume.name}`}
                       disabled={diskAction.isPending}
-                      className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50"
+                      className="shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground transition-colors hover:bg-subtle hover:text-foreground disabled:cursor-default disabled:opacity-50"
                       onClick={() =>
                         setPendingDisk({ action: "eject", volume })
                       }
@@ -688,7 +688,7 @@ export const FinderSidebar = ({
                       "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors",
                       active
                         ? "bg-primary/12 font-medium text-primary"
-                        : "text-foreground/85 hover:bg-muted/70"
+                        : "text-foreground/85 hover:bg-subtle/70"
                     )}
                     onClick={() => onSelect(loc)}
                     onAuxClick={(event) => {

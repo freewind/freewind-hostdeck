@@ -388,7 +388,7 @@ export const AdbTab = ({
                     className={`flex flex-col gap-2 rounded-lg border p-3 transition-colors ${
                       isSelected
                         ? "border-primary bg-primary/5"
-                        : "border-border hover:bg-muted/30"
+                        : "border-border hover:bg-subtle/30"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -526,7 +526,7 @@ export const AdbTab = ({
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             {deviceInfoQuery.data ? (
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-md border bg-muted/20 p-2.5 text-xs sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-md border bg-subtle/20 p-2.5 text-xs sm:grid-cols-4">
                 <div>
                   <span className="text-muted-foreground">品牌：</span>
                   <span>
@@ -783,7 +783,7 @@ export const AdbTab = ({
                 </div>
 
                 {screenshotMutation.data ? (
-                  <div className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-3">
+                  <div className="flex flex-col gap-2 rounded-lg border bg-subtle/20 p-3">
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <span>
                         截图设备：{screenshotMutation.data.serial} ·{" "}
@@ -877,7 +877,7 @@ export const AdbTab = ({
                   </div>
                 </div>
                 {shellResult ? (
-                  <div className="flex flex-col gap-1.5 rounded-lg border bg-muted/30 p-3">
+                  <div className="flex flex-col gap-1.5 rounded-lg border bg-subtle/30 p-3">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <Badge
                         variant={
@@ -977,7 +977,7 @@ export const AdbTab = ({
                     </AlertDescription>
                   </Alert>
                 ) : logcatQuery.data ? (
-                  <pre className="max-h-96 overflow-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap">
+                  <pre className="max-h-96 overflow-auto rounded-lg border bg-subtle/30 p-3 font-mono text-xs whitespace-pre-wrap">
                     {logcatQuery.data.text}
                   </pre>
                 ) : (

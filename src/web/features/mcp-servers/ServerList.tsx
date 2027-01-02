@@ -85,7 +85,9 @@ export const ServerList = (props: ServerListProps) => {
                   aria-current={selected ? "true" : undefined}
                   className={cn(
                     "flex w-full min-w-0 flex-col gap-1.5 rounded-lg border p-3 text-left transition-colors",
-                    selected ? "border-ring bg-muted/60" : "hover:bg-muted/50",
+                    selected
+                      ? "border-ring bg-subtle/60"
+                      : "hover:bg-subtle/50",
                     !server.config.enabled && "opacity-70"
                   )}
                   onClick={() => props.onSelect(server.config.id)}

@@ -803,7 +803,7 @@ export const GoogleAccountsPage = ({
     )
 
     return (
-      <div className="space-y-3 bg-muted/20 p-3 text-xs">
+      <div className="space-y-3 bg-subtle/20 p-3 text-xs">
         {shownFields.length > 0 ? (
           <div className="space-y-2">
             {shownFields.map((field) => {

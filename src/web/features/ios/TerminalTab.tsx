@@ -172,7 +172,7 @@ export const TerminalTab = ({ device }: TerminalTabProps) => {
                 ) : null}
               </div>
               {result.stdout ? (
-                <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap break-all">
+                <pre className="max-h-96 overflow-auto rounded-md bg-subtle p-3 font-mono text-xs whitespace-pre-wrap break-all">
                   {result.stdout}
                 </pre>
               ) : null}

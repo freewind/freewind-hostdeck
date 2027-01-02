@@ -288,7 +288,7 @@ const FinderDirectoryGroupHeader = ({
   const headerRow = (
     <div
       title={group.subtitle}
-      className="flex items-center justify-between gap-2 rounded-md border bg-muted/45 px-3 py-1.5"
+      className="flex items-center justify-between gap-2 rounded-md border bg-subtle/45 px-3 py-1.5"
     >
       <button
         type="button"
@@ -718,7 +718,7 @@ export const FinderListView = ({
                   : "—"}
               </span>
               {sizeRatio > 0 ? (
-                <div className="h-1 w-16 overflow-hidden rounded-full bg-muted">
+                <div className="h-1 w-16 overflow-hidden rounded-full bg-subtle">
                   <div
                     className={cn(
                       "h-full rounded-full",
@@ -959,15 +959,15 @@ export const FinderIconsView = ({
             if (e.key === "Enter") actions.onOpenItem(item)
           }}
           className={cn(
-            "group flex cursor-default flex-col overflow-hidden rounded-lg border bg-card transition-colors",
+            "group flex cursor-default flex-col overflow-hidden rounded-lg border bg-surface transition-colors",
             selected
               ? "border-primary bg-primary/8 ring-2 ring-primary/50"
-              : "hover:border-border/90 hover:bg-muted/40",
+              : "hover:border-border/90 hover:bg-subtle/40",
             item.hidden && "opacity-65",
             dropDir === item.path && "bg-primary/15 ring-2 ring-primary"
           )}
         >
-          <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-muted/30">
+          <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-subtle/30">
             {isImage ? (
               <img
                 src={previewFileUrl(item.path)}
@@ -1095,7 +1095,7 @@ export const FinderIconsView = ({
                       key="__parent__"
                       type="button"
                       onClick={onGoParent}
-                      className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/20 p-3 text-center text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                      className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-subtle/20 p-3 text-center text-muted-foreground transition-colors hover:bg-subtle/50 hover:text-foreground"
                       title="返回上一级目录"
                     >
                       <ArrowUp className="size-7" aria-hidden="true" />
@@ -1113,7 +1113,7 @@ export const FinderIconsView = ({
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-2 border-t bg-muted/20 px-3 py-1 text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-end gap-2 border-t bg-subtle/20 px-3 py-1 text-[11px] text-muted-foreground">
         <span>卡片大小</span>
         <div className="w-28">
           <Slider

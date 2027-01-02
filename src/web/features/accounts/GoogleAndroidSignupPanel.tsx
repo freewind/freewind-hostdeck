@@ -407,7 +407,7 @@ export const GoogleAndroidSignupPanel = (props: {
             </div>
 
             {screenshotDataUrl ? (
-              <div className="overflow-hidden rounded-md border bg-muted/30 p-2">
+              <div className="overflow-hidden rounded-md border bg-subtle/30 p-2">
                 <img
                   src={screenshotDataUrl}
                   alt="Android 设备当前画面"

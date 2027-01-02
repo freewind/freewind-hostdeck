@@ -131,7 +131,7 @@ export const MediaSamplesPanel = () => {
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-3 sm:p-4">
-      <div className="mb-3 flex flex-col gap-3 rounded-md border bg-card p-3">
+      <div className="mb-3 flex flex-col gap-3 rounded-md border bg-surface p-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
             <div className="text-sm font-medium">
@@ -293,7 +293,7 @@ export const MediaSamplesPanel = () => {
                   }}
                   className="pb-2.5"
                 >
-                  <div className="rounded-md border bg-card p-3">
+                  <div className="rounded-md border bg-surface p-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -355,7 +355,7 @@ export const MediaSamplesPanel = () => {
                               index: idx,
                             })
                           }
-                          className="h-16 w-24 shrink-0 cursor-pointer overflow-hidden rounded border bg-muted/30 transition hover:ring-2 hover:ring-primary"
+                          className="h-16 w-24 shrink-0 cursor-pointer overflow-hidden rounded border bg-subtle/30 transition hover:ring-2 hover:ring-primary"
                         >
                           <MediaThumbImage
                             url={mediaSampleThumbUrl(

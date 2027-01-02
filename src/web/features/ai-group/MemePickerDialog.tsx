@@ -248,7 +248,7 @@ export const MemePickerDialog = ({
             placeholder="搜梗图名称、描述或标签…"
             className="min-w-0 flex-1"
           />
-          <Label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground hover:bg-secondary/80">
+          <Label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border bg-subtle px-3 py-1.5 text-xs font-medium text-foreground hover:bg-subtle/80">
             <Upload className="h-3.5 w-3.5" />
             上传新梗图
             <input
@@ -261,7 +261,7 @@ export const MemePickerDialog = ({
         </div>
 
         {draft ? (
-          <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 md:flex-row">
+          <div className="flex flex-col gap-3 rounded-lg border bg-subtle/40 p-3 md:flex-row">
             <img
               src={draft.dataUrl}
               alt="待上传梗图"
@@ -329,7 +329,7 @@ export const MemePickerDialog = ({
         ) : null}
 
         {editing ? (
-          <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3">
+          <div className="flex flex-col gap-2 rounded-lg border bg-subtle/40 p-3">
             <div className="flex items-center justify-between text-xs font-medium">
               <span>编辑「{editing.label}」描述</span>
               <Button
@@ -374,7 +374,7 @@ export const MemePickerDialog = ({
           {filtered.map((meme) => (
             <div
               key={meme.id}
-              className="group flex flex-col gap-1.5 rounded-lg border bg-card p-2"
+              className="group flex flex-col gap-1.5 rounded-lg border bg-surface p-2"
             >
               <button
                 type="button"
@@ -382,7 +382,7 @@ export const MemePickerDialog = ({
                   onSelectForSend(meme)
                   onOpenChange(false)
                 }}
-                className="relative flex h-24 items-center justify-center overflow-hidden rounded-md bg-muted/40 transition-colors hover:bg-muted"
+                className="relative flex h-24 items-center justify-center overflow-hidden rounded-md bg-subtle/40 transition-colors hover:bg-subtle"
                 title="点击发送这张梗图"
               >
                 <img

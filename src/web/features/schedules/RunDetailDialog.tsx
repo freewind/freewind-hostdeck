@@ -129,7 +129,7 @@ export const RunDetailDialog = ({
               <div className="text-xs font-medium text-muted-foreground">
                 标准输出（stdout）
               </div>
-              <ScrollArea className="max-h-56 rounded-md border bg-muted/40 p-2.5">
+              <ScrollArea className="max-h-56 rounded-md border bg-subtle/40 p-2.5">
                 <pre className="whitespace-pre-wrap break-all font-mono text-xs">
                   {detail.stdout || "（无输出）"}
                 </pre>
@@ -140,7 +140,7 @@ export const RunDetailDialog = ({
               <div className="text-xs font-medium text-muted-foreground">
                 错误输出（stderr）
               </div>
-              <ScrollArea className="max-h-56 rounded-md border bg-muted/40 p-2.5">
+              <ScrollArea className="max-h-56 rounded-md border bg-subtle/40 p-2.5">
                 <pre className="whitespace-pre-wrap break-all font-mono text-xs text-destructive">
                   {detail.stderr || "（无错误输出）"}
                 </pre>

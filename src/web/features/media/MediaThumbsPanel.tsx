@@ -110,7 +110,7 @@ export const MediaThumbsPanel = () => {
 
   return (
     <div className="flex h-full flex-col overflow-hidden p-3 sm:p-4">
-      <div className="mb-3 flex flex-col gap-3 rounded-md border bg-card p-3">
+      <div className="mb-3 flex flex-col gap-3 rounded-md border bg-surface p-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
             <div className="text-sm font-medium">
@@ -283,8 +283,8 @@ export const MediaThumbsPanel = () => {
           getItemKey={(item) => item.name}
           scrollKey={edgeFilter}
           renderItem={(item) => (
-            <div className="group flex flex-col overflow-hidden rounded-md border bg-card">
-              <div className="relative aspect-square overflow-hidden bg-muted/30">
+            <div className="group flex flex-col overflow-hidden rounded-md border bg-surface">
+              <div className="relative aspect-square overflow-hidden bg-subtle/30">
                 <button
                   type="button"
                   aria-label={`查看缩略图 ${item.name}`}

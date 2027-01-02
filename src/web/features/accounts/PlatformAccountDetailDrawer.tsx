@@ -221,7 +221,7 @@ export const PlatformAccountDetailDrawer = ({
             </div>
 
             {account.notes ? (
-              <div className="whitespace-pre-wrap rounded-[var(--radius-md)] border border-border bg-muted/30 p-2.5 text-xs leading-relaxed text-foreground">
+              <div className="whitespace-pre-wrap rounded-[var(--radius-md)] border border-border bg-subtle/30 p-2.5 text-xs leading-relaxed text-foreground">
                 {account.notes}
               </div>
             ) : null}

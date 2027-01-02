@@ -230,7 +230,7 @@ export const XrayPage = () => {
                           {inbound.serverNames.length > 0 ? (
                             <span>
                               伪装域名 (SNI)：
-                              <code className="rounded bg-muted px-1">
+                              <code className="rounded bg-subtle px-1">
                                 {inbound.serverNames.join(", ")}
                               </code>
                             </span>
@@ -238,7 +238,7 @@ export const XrayPage = () => {
                           {inbound.minClientVer ? (
                             <span>
                               minClientVer：
-                              <code className="rounded bg-muted px-1">
+                              <code className="rounded bg-subtle px-1">
                                 {inbound.minClientVer}
                               </code>
                             </span>
@@ -273,11 +273,11 @@ export const XrayPage = () => {
                     Xray 26.x 兼容性提示：
                   </strong>{" "}
                   若使用 mihomo 客户端连接 REALITY，服务端需配置{" "}
-                  <code className="rounded bg-muted px-1">
+                  <code className="rounded bg-subtle px-1">
                     minClientVer: &quot;0.0.0&quot;
                   </code>
                   ，客户端需开启{" "}
-                  <code className="rounded bg-muted px-1">
+                  <code className="rounded bg-subtle px-1">
                     support-x25519mlkem768: true
                   </code>
                   。
